@@ -148,8 +148,6 @@ namespace GHelper
 
             SetAutoModes(init: true);
 
-            PdAdapterGuard.Init();
-
             powerSettleTimer.Elapsed += OnPowerSettled;
 
             // Subscribing for system power change events
@@ -168,6 +166,7 @@ namespace GHelper
             unRegPowerNotifyEnergy = NativeMethods.RegisterPowerSettingNotification(settingsForm.Handle, PowerSettingGuid.EnergySaverStatus, NativeMethods.DEVICE_NOTIFY_WINDOW_HANDLE);
             unRegSuspendResume = NativeMethods.RegisterSuspendResumeNotification(settingsForm.Handle, NativeMethods.DEVICE_NOTIFY_WINDOW_HANDLE);
 
+            PdAdapterGuard.Init();
 
             Task task = Task.Run(() =>
             {

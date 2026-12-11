@@ -2240,7 +2240,7 @@ namespace GHelper
             Padding = new Padding(11);
             ShowIcon = false;
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "G-Helper";
+            Text = "G-Helper PD Guard";
             panelMatrix.ResumeLayout(false);
             panelMatrix.PerformLayout();
             tableLayoutMatrix.ResumeLayout(false);

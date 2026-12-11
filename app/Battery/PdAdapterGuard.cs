@@ -28,8 +28,6 @@ namespace GHelper.Battery
         private static long _verifyAtMs;
         private static long _lastLowBatAlertMs;
 
-        private static bool _sawBarrelInProbe;
-        private static bool _sawOfflineInProbe;
         private static bool _pendingBarrelCheck;
         private static bool _verifyPending;
         private static bool _disabledGpuByGuard;
@@ -60,9 +58,9 @@ namespace GHelper.Battery
         public static int LowBatteryAlertPercent => Math.Clamp(AppConfig.Get("pd_low_bat_pct", 20), 5, 50);
         public static int LowBatteryRepeatMinutes => Math.Clamp(AppConfig.Get("pd_low_bat_repeat_min", 5), 1, 60);
         public static int StartupProbeSeconds => Math.Clamp(AppConfig.Get("pd_startup_probe_sec", 30), 0, 120);
-        public static int WindowSeconds => Math.Clamp(AppConfig.Get("pd_window_sec", 10), 2, 60);
-        public static int FlapThreshold => Math.Clamp(AppConfig.Get("pd_flap_threshold", 2), 1, 10);
-        public static int DebounceMs => Math.Clamp(AppConfig.Get("pd_debounce_ms", 800), 100, 5000);
+        public static int WindowSeconds => Math.Clamp(AppConfig.Get("pd_window_sec", 20), 5, 60);
+        public static int FlapThreshold => Math.Clamp(AppConfig.Get("pd_flap_threshold", 5), 1, 15);
+        public static int DebounceMs => Math.Clamp(AppConfig.Get("pd_debounce_ms", 500), 100, 5000);
         public static int DisconnectRestoreSeconds => Math.Clamp(AppConfig.Get("pd_disconnect_restore_sec", 6), 2, 60);
         public static bool DisableDgpuOnCut => AppConfig.Get("pd_disable_dgpu", 1) != 0;
         public static bool RestoreGpuOnExit => AppConfig.Get("pd_restore_gpu", 0) != 0;
@@ -73,6 +71,7 @@ namespace GHelper.Battery
         public static bool IsBootProbeActive { get; private set; }
         public static int AppliedLimit { get; private set; } = 80;
         public static int CurrentStepWatts { get; private set; } = DefaultStepWatts[0];
+        public static int RecentCutCount => FlapTimesMs.Count;
 
         public static void SetMode(PdGuardMode mode)
         {
@@ -102,7 +101,7 @@ namespace GHelper.Battery
                 if (mode == PdGuardMode.Manual)
                 {
                     IsBootProbeActive = false;
-                    ActivateProtectionStep(0, Environment.TickCount64);
+                    ActivateProtectionStep(0, Environment.TickCount64, PdGuardMode.Manual);
                     CheckLowBatteryAlert();
                     SyncTimerInterval();
                     return;
@@ -152,6 +151,7 @@ namespace GHelper.Battery
                 BatteryControl.SetBatteryChargeLimit(limit);
                 if (Modes.GetCurrent() != AsusACPI.PerformanceSilent)
                     Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceSilent);
+                EnsureDgpuDisabled(forceDisable: true);
                 _ = Task.Run(async () =>
                 {
                     await Task.Delay(500);
@@ -173,8 +173,8 @@ namespace GHelper.Battery
             RefreshUi();
 
             Logger.WriteLine(
-                $"PdAdapterGuard initialized (mode={mode}, probe={StartupProbeSeconds}s, " +
-                $"src={_lastChargerSrc}, bat={GetBatteryPercent(ps)}%, limit={AppliedLimit}%)");
+                $"PdAdapterGuard initialized (mode={mode}, threshold={FlapThreshold} cuts/{WindowSeconds}s, " +
+                $"probe={StartupProbeSeconds}s, src={_lastChargerSrc}, bat={GetBatteryPercent(ps)}%, limit={AppliedLimit}%)");
         }
 
         public static void Dispose()
@@ -292,10 +292,14 @@ namespace GHelper.Battery
             }
 
             long now = Environment.TickCount64;
+            int prevFlapCount = FlapTimesMs.Count;
             if (mode == PdGuardMode.Auto)
             {
                 CheckStartupDropCycle(now);
                 PruneFlaps(now);
+
+                if (FlapTimesMs.Count != prevFlapCount)
+                    RefreshUi();
 
                 if (FlapTimesMs.Count >= FlapThreshold)
                 {
@@ -365,7 +369,7 @@ namespace GHelper.Battery
                 }
             }
 
-            // Auto-restore only runs in Auto mode (Manual mode keeps passthrough locked until changed/restored)
+            // Auto-restore only runs in Auto mode (Manual mode keeps passthrough + GPU Eco locked until changed/restored)
             if (mode == PdGuardMode.Auto)
             {
                 if (src == AsusACPI.ChargerUSB)
@@ -397,12 +401,16 @@ namespace GHelper.Battery
 
             IsBootProbeActive = true;
             _probeUntilMs = now + StartupProbeSeconds * 1000L;
-            _sawBarrelInProbe = (src == 1 || src == 3) && online;
-            _sawOfflineInProbe = !online || src == 0;
+
+            // If Windows launched while momentarily offline right after boot cut, count that initial cut
+            if (!online || src == 0)
+            {
+                AddFlap(now);
+            }
 
             Logger.WriteLine(
                 $"PD Guard probe ({reason}) ativo por {StartupProbeSeconds}s " +
-                $"(src={src}, bat={GetBatteryPercent(ps)}%, online={online}).");
+                $"(meta={FlapThreshold} cortes em {WindowSeconds}s, src={src}, bat={GetBatteryPercent(ps)}%, online={online}).");
             RefreshUi();
         }
 
@@ -413,7 +421,7 @@ namespace GHelper.Battery
             if (now >= _probeUntilMs)
             {
                 IsBootProbeActive = false;
-                Logger.WriteLine($"PD Guard probe de inicializacao ({StartupProbeSeconds}s) concluido sem cortes.");
+                Logger.WriteLine($"PD Guard probe de inicializacao ({StartupProbeSeconds}s) concluido.");
                 RefreshUi();
                 return;
             }
@@ -428,18 +436,6 @@ namespace GHelper.Battery
             }
             _lastOnline = online;
             _lastChargerSrc = src;
-
-            if ((src == 1 || src == 3) && online)
-                _sawBarrelInProbe = true;
-            if (!online || src == 0)
-                _sawOfflineInProbe = true;
-
-            if (!IsProtected && _sawBarrelInProbe && _sawOfflineInProbe && (src == 1 || src == 3) && online)
-            {
-                IsBootProbeActive = false;
-                Logger.WriteLine($"PD Guard WARN: ciclo de queda detectado na inicializacao (src={src}, bat={GetBatteryPercent(ps)}%).");
-                ActivateProtectionStep(0, now);
-            }
         }
 
         private static void HandleThresholdReached(long now)
@@ -459,31 +455,61 @@ namespace GHelper.Battery
 
             if (src == AsusACPI.ChargerUSB)
             {
-                Logger.WriteLine("PD Guard: flaps ignorados porque fonte ativa eh USB-C PD nativa (src=2).");
+                Logger.WriteLine("PD Guard: cortes ignorados porque fonte ativa eh USB-C PD nativa (src=2).");
                 FlapTimesMs.Clear();
+                RefreshUi();
                 return;
             }
 
             if (src != 1 && src != 3)
             {
                 FlapTimesMs.Clear();
+                RefreshUi();
                 return;
             }
 
             if (!IsProtected)
             {
-                Logger.WriteLine($"PD Guard: {FlapTimesMs.Count} quedas em {WindowSeconds}s no Power Jack (src={src}). Ativando protecao.");
+                Logger.WriteLine($"PD Guard: ciclo de {FlapTimesMs.Count} cortes em {WindowSeconds}s no Power Jack (src={src}). Ativando protecao.");
                 IsBootProbeActive = false;
-                ActivateProtectionStep(0, now);
+                ActivateProtectionStep(0, now, PdGuardMode.Auto);
             }
             else if ((now - _lastStepMs) >= 5000)
             {
                 int nextStep = Math.Min(_stepIndex + 1, DefaultStepWatts.Length - 1);
-                ActivateProtectionStep(nextStep, now);
+                ActivateProtectionStep(nextStep, now, PdGuardMode.Auto);
             }
         }
 
-        private static void ActivateProtectionStep(int stepIdx, long now)
+        private static bool EnsureDgpuDisabled(bool forceDisable)
+        {
+            if (!forceDisable && !DisableDgpuOnCut) return false;
+
+            int ecoNow = Program.acpi?.DeviceGet(AsusACPI.GPUEco) ?? -1;
+            int cfgGpu = AppConfig.Get("gpu_mode");
+            bool gpuAuto = AppConfig.Is("gpu_auto");
+
+            if (ecoNow == 0 || (forceDisable && cfgGpu != AsusACPI.GPUModeEco))
+            {
+                AppConfig.Set("gpu_auto", 0);
+                AppConfig.Set("gpu_mode", AsusACPI.GPUModeEco);
+                Program.gpuControl?.SetGPUEco(1);
+                _disabledGpuByGuard = true;
+                Logger.WriteLine($"PD Guard: dGPU desativada (GPUEco: {ecoNow} -> 1 | force={forceDisable}).");
+                return true;
+            }
+
+            if (cfgGpu != AsusACPI.GPUModeEco || gpuAuto)
+            {
+                AppConfig.Set("gpu_auto", 0);
+                AppConfig.Set("gpu_mode", AsusACPI.GPUModeEco);
+                Program.settingsForm?.VisualiseGPUMode(AsusACPI.GPUModeEco);
+            }
+
+            return false;
+        }
+
+        private static void ActivateProtectionStep(int stepIdx, long now, PdGuardMode triggerMode)
         {
             _stepIndex = Math.Clamp(stepIdx, 0, DefaultStepWatts.Length - 1);
             int platW = DefaultStepWatts[_stepIndex];
@@ -507,17 +533,8 @@ namespace GHelper.Battery
                 Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceSilent);
             }
 
-            bool dgpuWasDisabled = false;
-            int ecoNow = Program.acpi?.DeviceGet(AsusACPI.GPUEco) ?? -1;
-            int cfgGpu = AppConfig.Get("gpu_mode");
-            if (DisableDgpuOnCut && (ecoNow == 0 || cfgGpu != AsusACPI.GPUModeEco))
-            {
-                AppConfig.Set("gpu_auto", 0);
-                AppConfig.Set("gpu_mode", AsusACPI.GPUModeEco);
-                Program.gpuControl?.SetGPUEco(1);
-                _disabledGpuByGuard = true;
-                dgpuWasDisabled = true;
-            }
+            // Disable dGPU in BOTH Manual mode and Auto (on 5-cut cycle)
+            bool dgpuWasDisabled = EnsureDgpuDisabled(forceDisable: triggerMode == PdGuardMode.Manual);
 
             _ = Task.Run(async () =>
             {
@@ -527,17 +544,25 @@ namespace GHelper.Battery
 
             RefreshUi();
 
-            if (dgpuWasDisabled)
+            if (triggerMode == PdGuardMode.Manual)
+            {
+                ShowAlert(
+                    warn: dgpuWasDisabled,
+                    dgpuWasDisabled
+                        ? $"Modo Manual PD Guard: GPU dedicada desativada (Eco) e passthrough em {limit}% ({platW}W)."
+                        : $"Modo Manual PD Guard: GPU Eco ativo e passthrough em {limit}% ({platW}W).");
+            }
+            else if (dgpuWasDisabled)
             {
                 ShowAlert(
                     warn: true,
-                    $"GPU dedicada desativada (modo Eco) devido a corte no carregador PD. Passthrough em {limit}% ({platW}W).");
+                    $"Ciclo de {FlapThreshold} cortes: GPU dedicada desativada (Eco) devido ao carregador PD. Passthrough em {limit}% ({platW}W).");
             }
             else
             {
                 ShowAlert(
                     warn: false,
-                    $"PD Guard ativado (degrau {_stepIndex + 1}/{DefaultStepWatts.Length}): {platW}W, limite {limit}% (passthrough).");
+                    $"PD Guard ({FlapThreshold} cortes, degrau {_stepIndex + 1}/{DefaultStepWatts.Length}): {platW}W, limite {limit}% (passthrough).");
             }
         }
 
@@ -663,9 +688,12 @@ namespace GHelper.Battery
         {
             if (_lastFlapMs != 0 && (now - _lastFlapMs) < DebounceMs) return;
             _lastFlapMs = now;
+            PruneFlaps(now);
             FlapTimesMs.Add(now);
             if (FlapTimesMs.Count > 32)
                 FlapTimesMs.RemoveAt(0);
+            Logger.WriteLine($"PD Guard: corte {FlapTimesMs.Count}/{FlapThreshold} detectado (janela {WindowSeconds}s).");
+            RefreshUi();
         }
 
         private static void PruneFlaps(long now)
