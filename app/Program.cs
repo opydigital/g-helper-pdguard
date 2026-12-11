@@ -391,6 +391,7 @@ namespace GHelper
             if (PdAdapterGuard.IsProtected && source == PowerSource.Barrel)
             {
                 currentSource = source;
+                ScreenControl.AutoScreen();
                 return;
             }
 
