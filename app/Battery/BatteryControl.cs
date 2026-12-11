@@ -43,6 +43,11 @@ namespace GHelper.Battery
 
         public static void AutoBattery(bool init = false)
         {
+            if (PdAdapterGuard.IsProtected)
+            {
+                SetBatteryChargeLimit(PdAdapterGuard.AppliedLimit);
+                return;
+            }
             if (chargeFull && !init) SetBatteryLimitFull();
             else SetBatteryChargeLimit();
         }

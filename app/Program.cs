@@ -7,6 +7,7 @@ using GHelper.Input;
 using GHelper.Mode;
 using GHelper.Overlay;
 using GHelper.Peripherals;
+using GHelper.UI;
 using GHelper.USB;
 using Microsoft.Win32;
 using System.Diagnostics;
@@ -119,8 +120,9 @@ namespace GHelper
 
             trayIcon = new NotifyIcon
             {
-                Text = "G-Helper",
-                Icon = Properties.Resources.standard,
+                Text = "G-Helper PD Guard",
+                Icon = ShieldIconFactory.CreateForState(
+                    Modes.GetCurrentBase(), false, false, false, AppConfig.IsBWIcon(), true),
                 Visible = true
             };
 
@@ -145,6 +147,8 @@ namespace GHelper
             ScreenControl.InitScreen();
 
             SetAutoModes(init: true);
+
+            PdAdapterGuard.Init();
 
             powerSettleTimer.Elapsed += OnPowerSettled;
 
@@ -385,6 +389,12 @@ namespace GHelper
             PowerSource source = ReadPowerSource();
             if (source == currentSource) return;
 
+            if (PdAdapterGuard.IsProtected && source == PowerSource.Barrel)
+            {
+                currentSource = source;
+                return;
+            }
+
             Logger.WriteLine($"Power source: {currentSource} -> {source}");
             currentSource = source;
             SetAutoModes(powerChanged: true);
@@ -404,6 +414,11 @@ namespace GHelper
                 return;
             }
 
+            if (e.Mode == PowerModes.Resume)
+            {
+                PdAdapterGuard.OnResume();
+            }
+
             PowerLineStatus status = SystemInformation.PowerStatus.PowerLineStatus;
             if (status != lastLineStatus)
             {
@@ -411,6 +426,7 @@ namespace GHelper
                 Logger.WriteLine($"Power Mode {e.Mode}: {status}");
             }
 
+            PdAdapterGuard.OnPowerChange();
             SchedulePowerCheck();
         }
 
@@ -474,6 +490,8 @@ namespace GHelper
 
         static void OnExit(object sender, EventArgs e)
         {
+            PdAdapterGuard.Dispose();
+
             if (trayIcon is not null)
             {
                 trayIcon.Visible = false;

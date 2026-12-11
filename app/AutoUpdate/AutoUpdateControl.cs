@@ -21,7 +21,7 @@ namespace GHelper.AutoUpdate
         {
             settings = settingsForm;
             var appVersion = new Version(Assembly.GetExecutingAssembly().GetName().Version.ToString());
-            settings.SetVersionLabel(Properties.Strings.VersionLabel + $": {appVersion.Major}.{appVersion.Minor}.{appVersion.Build}");
+            settings.SetVersionLabel(Properties.Strings.VersionLabel + $": {appVersion.Major}.{appVersion.Minor}.{appVersion.Build} PD Guard");
         }
 
         public void CheckForUpdates()
@@ -66,7 +66,7 @@ namespace GHelper.AutoUpdate
         async void CheckForUpdatesAsync(bool force = false)
         {
 
-            if (AppConfig.Is("skip_updates")) return;
+            if (AppConfig.Is("skip_updates") || (!force && !AppConfig.Is("allow_upstream_updates"))) return;
 
             try
             {

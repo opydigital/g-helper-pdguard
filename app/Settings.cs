@@ -24,6 +24,7 @@ namespace GHelper
     {
         ContextMenuStrip contextMenuStrip = new CustomContextMenu();
         ToolStripMenuItem menuEco, menuStandard, menuUltimate, menuOptimized;
+        ToolStripMenuItem? menuPdGuard, menuPdGuardEnabled;
         DonateControl donateControl;
 
         public GPUModeControl gpuControl;
@@ -245,7 +246,12 @@ namespace GHelper
             sliderBattery.MouseUp += SliderBattery_MouseUp;
             sliderBattery.KeyUp += SliderBattery_KeyUp;
             sliderBattery.ValueChanged += SliderBattery_ValueChanged;
-            batteryTimer.Tick += (_, _) => { batteryTimer.Stop(); BatteryControl.SetBatteryChargeLimit(sliderBattery.Value); };
+            batteryTimer.Tick += (_, _) =>
+            {
+                batteryTimer.Stop();
+                BatteryControl.SetBatteryChargeLimit(sliderBattery.Value);
+                PdAdapterGuard.OnUserBatterySliderChanged(sliderBattery.Value);
+            };
             if (AppConfig.IsChargeLimit6080()) sliderBattery.supportedValues = new() { 60, 65, 70, 75, 80, 100 };
 
             sensorTimer = new System.Timers.Timer(AppConfig.Get("sensor_timer", 1000));
@@ -765,7 +771,14 @@ namespace GHelper
             {
                 Logger.WriteLine("System Resume");
                 GPUModeControl.suspended = false;
+                PdAdapterGuard.OnResume();
                 BatteryControl.AutoBattery();
+                m.Result = (IntPtr)1;
+            }
+
+            if (m.Msg == NativeMethods.WM_POWERBROADCAST && m.WParam == (IntPtr)0x000A)
+            {
+                PdAdapterGuard.OnPowerChange();
                 m.Result = (IntPtr)1;
             }
 
@@ -931,6 +944,29 @@ namespace GHelper
 
             contextMenuStrip.Items.Add("-");
 
+            menuPdGuard = new ToolStripMenuItem("PD Adapter Guard");
+            menuPdGuard.Margin = padding;
+
+            menuPdGuardEnabled = new ToolStripMenuItem("Protecao Automatica (Passthrough)");
+            menuPdGuardEnabled.Margin = padding;
+            menuPdGuardEnabled.Checked = PdAdapterGuard.IsEnabled;
+            menuPdGuardEnabled.Click += (_, _) => { PdAdapterGuard.IsEnabled = !PdAdapterGuard.IsEnabled; };
+            menuPdGuard.DropDownItems.Add(menuPdGuardEnabled);
+
+            var menuPdProtectNow = new ToolStripMenuItem("Ativar Passthrough Agora");
+            menuPdProtectNow.Margin = padding;
+            menuPdProtectNow.Click += (_, _) => { PdAdapterGuard.ForceProtect(); };
+            menuPdGuard.DropDownItems.Add(menuPdProtectNow);
+
+            var menuPdRestore = new ToolStripMenuItem("Restaurar Limite Padrao");
+            menuPdRestore.Margin = padding;
+            menuPdRestore.Click += (_, _) => { PdAdapterGuard.ForceRestore("Restaurado pelo menu"); };
+            menuPdGuard.DropDownItems.Add(menuPdRestore);
+
+            contextMenuStrip.Items.Add(menuPdGuard);
+
+            contextMenuStrip.Items.Add("-");
+
             var menuOverlay = new ToolStripMenuItem(Properties.Strings.Overlay);
             menuOverlay.Click += (sender, args) => ToggleOverlay();
             menuOverlay.Margin = padding;
@@ -959,12 +995,24 @@ namespace GHelper
 
         }
 
+        public void SyncPdGuardMenuState()
+        {
+            if (menuPdGuardEnabled is not null)
+                menuPdGuardEnabled.Checked = PdAdapterGuard.IsEnabled;
+        }
+
         public void InitContextMenuTheme()
         {
             if (contextMenuStrip is not null)
             {
                 contextMenuStrip.BackColor = this.BackColor;
                 contextMenuStrip.ForeColor = this.ForeColor;
+            }
+
+            if (menuPdGuard is not null)
+            {
+                menuPdGuard.DropDown.BackColor = this.BackColor;
+                menuPdGuard.DropDown.ForeColor = this.ForeColor;
             }
 
             donateControl?.ApplyTheme();
@@ -1714,6 +1762,9 @@ namespace GHelper
             string trayTip = "CPU" + cpuTemp + " " + cpuFan;
             if (gpuTemp.Length > 0) trayTip += "\nGPU" + gpuTemp + " " + gpuFan;
             if (battery.Length > 0) trayTip += "\n" + battery;
+            if (PdAdapterGuard.IsLowBatteryAlert) trayTip += "\n[BAT <= 20%!]";
+            else if (PdAdapterGuard.IsProtected) trayTip += "\n[PD Passthrough]";
+            if (trayTip.Length > 63) trayTip = trayTip[..60] + "...";
             
             if (Program.settingsForm.IsHandleCreated)
                 Program.settingsForm.BeginInvoke(delegate
@@ -2025,7 +2076,7 @@ namespace GHelper
         }
 
 
-        private (int, bool, bool)? lastIcon;
+        private (int, bool, bool, bool, bool, bool)? lastIcon;
         private bool isDark = CheckSystemDarkModeStatus();
 
         public void VisualiseIcon(bool themeChange = false)
@@ -2033,23 +2084,17 @@ namespace GHelper
             if (Program.trayIcon is null) return;
             if (themeChange) isDark = CheckSystemDarkModeStatus();
 
-            int GPUMode = !AppConfig.Is("icon_mode") ? AppConfig.Get("gpu_mode") : Modes.GetCurrentBase() switch
-            {
-                AsusACPI.PerformanceSilent => AsusACPI.GPUModeEco,
-                AsusACPI.PerformanceTurbo or AsusACPI.PerformanceFullSpeed => AsusACPI.GPUModeUltimate,
-                _ => AsusACPI.GPUModeStandard,
-            };
+            int baseMode = Modes.GetCurrentBase();
+            bool pdProtected = PdAdapterGuard.IsProtected;
+            bool lowBat = PdAdapterGuard.IsLowBatteryAlert;
+            bool bootProbe = PdAdapterGuard.IsBootProbeActive;
             bool bw = AppConfig.IsBWIcon();
 
-            if (lastIcon == (GPUMode, isDark, bw)) return;
-            lastIcon = (GPUMode, isDark, bw);
+            var key = (baseMode, pdProtected, lowBat, bootProbe, isDark, bw);
+            if (lastIcon == key) return;
+            lastIcon = key;
 
-            Icon newIcon = GPUMode switch
-            {
-                AsusACPI.GPUModeEco => bw ? (isDark ? Properties.Resources.light_eco : Properties.Resources.dark_eco) : Properties.Resources.eco,
-                AsusACPI.GPUModeUltimate => bw ? (isDark ? Properties.Resources.light_standard : Properties.Resources.dark_standard) : Properties.Resources.ultimate,
-                _ => bw ? (isDark ? Properties.Resources.light_standard : Properties.Resources.dark_standard) : Properties.Resources.standard,
-            };
+            Icon newIcon = ShieldIconFactory.CreateForState(baseMode, pdProtected, lowBat, bootProbe, bw, isDark);
 
             Icon? oldIcon = Program.trayIcon.Icon;
             Program.trayIcon.Icon = newIcon;
@@ -2087,7 +2132,14 @@ namespace GHelper
 
         public void VisualiseBatteryTitle(int limit)
         {
-            labelBatteryTitle.Text = Properties.Strings.BatteryChargeLimit + ": " + limit.ToString() + "%";
+            if (InvokeRequired) { Invoke(() => VisualiseBatteryTitle(limit)); return; }
+            string suffix = PdAdapterGuard.IsLowBatteryAlert ? " [BATERIA <= 20%!]"
+                          : PdAdapterGuard.IsProtected ? " [PD Passthrough]"
+                          : "";
+            labelBatteryTitle.Text = Properties.Strings.BatteryChargeLimit + ": " + limit.ToString() + "%" + suffix;
+            labelBatteryTitle.ForeColor = PdAdapterGuard.IsLowBatteryAlert
+                ? colorTurbo
+                : PdAdapterGuard.IsProtected ? Color.FromArgb(245, 158, 11) : foreMain;
         }
 
         public void VisualiseBattery(int limit)
