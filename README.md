@@ -19,7 +19,7 @@ Ao utilizar um carregador USB-C PD de `100 W` via adaptador no **Power Jack (Bar
 ## Funcionalidades integradas ao G-Helper
 
 - **Painel minimalista `PD Guard` na janela principal (`G-Helper PD Guard`):** botões nativos **Automático**, **Manual**, **Desativar** e **Restaurar** (espelhados no submenu da bandeja), substituindo o botão *Doar*.
-  - **Automático:** monitora um ciclo de **5 cortes de energia** no Power Jack (`pd_flap_threshold = 5` em `20 s`, incluindo janela ativa de `30 s` / `500 ms` logo após boot e suspensão) e aciona *passthrough* + **desativação da dGPU (`GPU Eco`)** com alerta ao usuário.
+  - **Automático:** monitora quedas no Power Jack (`2` cortes em `10 s`, inclusive janela ativa de `30 s` / `500 ms` logo após boot e suspensão) e aciona *passthrough* + **desativação da dGPU (`GPU Eco`)** com alerta ao usuário.
   - **Manual:** ativa e trava *passthrough* + modo Silencioso + **desativação da GPU dedicada (`GPU Eco`)** imediatamente.
   - **Desativar:** interrompe o monitoramento sem alterar o limite atual da bateria (evitando disparo acidental de recarga no Power Jack).
   - **Restaurar:** restaura o limite padrão (`80%`) para uso com USB-C PD nativa ou fonte original de `240 W`.
@@ -43,9 +43,9 @@ Ao utilizar um carregador USB-C PD de `100 W` via adaptador no **Power Jack (Bar
 | Chave | Padrão | Descrição |
 | :--- | :---: | :--- |
 | `pd_guard_mode` | `1` | `0` = Desativado, `1` = Automático, `2` = Manual. |
-| `pd_flap_threshold` | `5` | Quantidade de cortes na janela para acionar o modo Automático. |
-| `pd_window_sec` | `20` | Janela em segundos para contagem do ciclo de cortes. |
-| `pd_debounce_ms` | `500` | Intervalo mínimo em ms entre dois cortes consecutivos. |
+| `pd_flap_threshold` | `2` | Quantidade de quedas na janela para acionar o modo Automático. |
+| `pd_window_sec` | `10` | Janela em segundos para contagem das quedas. |
+| `pd_debounce_ms` | `800` | Intervalo mínimo em ms entre duas quedas consecutivas. |
 | `pd_default_limit` | `80` | Limite restaurado ao sair do modo protegido. |
 | `pd_min_limit` | `40` | Piso mínimo aceito pelo firmware ASUS. |
 | `pd_margin_percent` | `5` | Margem abaixo da bateria atual para *passthrough*. |

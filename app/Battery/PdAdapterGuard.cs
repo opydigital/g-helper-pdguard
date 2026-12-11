@@ -28,6 +28,8 @@ namespace GHelper.Battery
         private static long _verifyAtMs;
         private static long _lastLowBatAlertMs;
 
+        private static bool _sawBarrelInProbe;
+        private static bool _sawOfflineInProbe;
         private static bool _pendingBarrelCheck;
         private static bool _verifyPending;
         private static bool _disabledGpuByGuard;
@@ -58,9 +60,9 @@ namespace GHelper.Battery
         public static int LowBatteryAlertPercent => Math.Clamp(AppConfig.Get("pd_low_bat_pct", 20), 5, 50);
         public static int LowBatteryRepeatMinutes => Math.Clamp(AppConfig.Get("pd_low_bat_repeat_min", 5), 1, 60);
         public static int StartupProbeSeconds => Math.Clamp(AppConfig.Get("pd_startup_probe_sec", 30), 0, 120);
-        public static int WindowSeconds => Math.Clamp(AppConfig.Get("pd_window_sec", 20), 5, 60);
-        public static int FlapThreshold => Math.Clamp(AppConfig.Get("pd_flap_threshold", 5), 1, 15);
-        public static int DebounceMs => Math.Clamp(AppConfig.Get("pd_debounce_ms", 500), 100, 5000);
+        public static int WindowSeconds => Math.Clamp(AppConfig.Get("pd_window_sec", 10), 2, 60);
+        public static int FlapThreshold => Math.Clamp(AppConfig.Get("pd_flap_threshold", 2), 1, 10);
+        public static int DebounceMs => Math.Clamp(AppConfig.Get("pd_debounce_ms", 800), 100, 5000);
         public static int DisconnectRestoreSeconds => Math.Clamp(AppConfig.Get("pd_disconnect_restore_sec", 6), 2, 60);
         public static bool DisableDgpuOnCut => AppConfig.Get("pd_disable_dgpu", 1) != 0;
         public static bool RestoreGpuOnExit => AppConfig.Get("pd_restore_gpu", 0) != 0;
@@ -71,7 +73,6 @@ namespace GHelper.Battery
         public static bool IsBootProbeActive { get; private set; }
         public static int AppliedLimit { get; private set; } = 80;
         public static int CurrentStepWatts { get; private set; } = DefaultStepWatts[0];
-        public static int RecentCutCount => FlapTimesMs.Count;
 
         public static void SetMode(PdGuardMode mode)
         {
@@ -173,8 +174,8 @@ namespace GHelper.Battery
             RefreshUi();
 
             Logger.WriteLine(
-                $"PdAdapterGuard initialized (mode={mode}, threshold={FlapThreshold} cuts/{WindowSeconds}s, " +
-                $"probe={StartupProbeSeconds}s, src={_lastChargerSrc}, bat={GetBatteryPercent(ps)}%, limit={AppliedLimit}%)");
+                $"PdAdapterGuard initialized (mode={mode}, probe={StartupProbeSeconds}s, " +
+                $"src={_lastChargerSrc}, bat={GetBatteryPercent(ps)}%, limit={AppliedLimit}%)");
         }
 
         public static void Dispose()
@@ -292,14 +293,10 @@ namespace GHelper.Battery
             }
 
             long now = Environment.TickCount64;
-            int prevFlapCount = FlapTimesMs.Count;
             if (mode == PdGuardMode.Auto)
             {
                 CheckStartupDropCycle(now);
                 PruneFlaps(now);
-
-                if (FlapTimesMs.Count != prevFlapCount)
-                    RefreshUi();
 
                 if (FlapTimesMs.Count >= FlapThreshold)
                 {
@@ -401,16 +398,12 @@ namespace GHelper.Battery
 
             IsBootProbeActive = true;
             _probeUntilMs = now + StartupProbeSeconds * 1000L;
-
-            // If Windows launched while momentarily offline right after boot cut, count that initial cut
-            if (!online || src == 0)
-            {
-                AddFlap(now);
-            }
+            _sawBarrelInProbe = (src == 1 || src == 3) && online;
+            _sawOfflineInProbe = !online || src == 0;
 
             Logger.WriteLine(
                 $"PD Guard probe ({reason}) ativo por {StartupProbeSeconds}s " +
-                $"(meta={FlapThreshold} cortes em {WindowSeconds}s, src={src}, bat={GetBatteryPercent(ps)}%, online={online}).");
+                $"(src={src}, bat={GetBatteryPercent(ps)}%, online={online}).");
             RefreshUi();
         }
 
@@ -421,7 +414,7 @@ namespace GHelper.Battery
             if (now >= _probeUntilMs)
             {
                 IsBootProbeActive = false;
-                Logger.WriteLine($"PD Guard probe de inicializacao ({StartupProbeSeconds}s) concluido.");
+                Logger.WriteLine($"PD Guard probe de inicializacao ({StartupProbeSeconds}s) concluido sem cortes.");
                 RefreshUi();
                 return;
             }
@@ -436,6 +429,18 @@ namespace GHelper.Battery
             }
             _lastOnline = online;
             _lastChargerSrc = src;
+
+            if ((src == 1 || src == 3) && online)
+                _sawBarrelInProbe = true;
+            if (!online || src == 0)
+                _sawOfflineInProbe = true;
+
+            if (!IsProtected && _sawBarrelInProbe && _sawOfflineInProbe && (src == 1 || src == 3) && online)
+            {
+                IsBootProbeActive = false;
+                Logger.WriteLine($"PD Guard WARN: ciclo de queda detectado na inicializacao (src={src}, bat={GetBatteryPercent(ps)}%).");
+                ActivateProtectionStep(0, now, PdGuardMode.Auto);
+            }
         }
 
         private static void HandleThresholdReached(long now)
@@ -470,7 +475,7 @@ namespace GHelper.Battery
 
             if (!IsProtected)
             {
-                Logger.WriteLine($"PD Guard: ciclo de {FlapTimesMs.Count} cortes em {WindowSeconds}s no Power Jack (src={src}). Ativando protecao.");
+                Logger.WriteLine($"PD Guard: {FlapTimesMs.Count} quedas em {WindowSeconds}s no Power Jack (src={src}). Ativando protecao.");
                 IsBootProbeActive = false;
                 ActivateProtectionStep(0, now, PdGuardMode.Auto);
             }
@@ -556,13 +561,13 @@ namespace GHelper.Battery
             {
                 ShowAlert(
                     warn: true,
-                    $"Ciclo de {FlapThreshold} cortes: GPU dedicada desativada (Eco) devido ao carregador PD. Passthrough em {limit}% ({platW}W).");
+                    $"GPU dedicada desativada (modo Eco) devido a corte no carregador PD. Passthrough em {limit}% ({platW}W).");
             }
             else
             {
                 ShowAlert(
                     warn: false,
-                    $"PD Guard ({FlapThreshold} cortes, degrau {_stepIndex + 1}/{DefaultStepWatts.Length}): {platW}W, limite {limit}% (passthrough).");
+                    $"PD Guard ativado (degrau {_stepIndex + 1}/{DefaultStepWatts.Length}): {platW}W, limite {limit}% (passthrough).");
             }
         }
 
@@ -688,12 +693,9 @@ namespace GHelper.Battery
         {
             if (_lastFlapMs != 0 && (now - _lastFlapMs) < DebounceMs) return;
             _lastFlapMs = now;
-            PruneFlaps(now);
             FlapTimesMs.Add(now);
             if (FlapTimesMs.Count > 32)
                 FlapTimesMs.RemoveAt(0);
-            Logger.WriteLine($"PD Guard: corte {FlapTimesMs.Count}/{FlapThreshold} detectado (janela {WindowSeconds}s).");
-            RefreshUi();
         }
 
         private static void PruneFlaps(long now)

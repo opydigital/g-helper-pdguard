@@ -307,7 +307,7 @@ namespace GHelper
             buttonPdOff.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Off);
             buttonPdRestore.Click += (_, _) => PdAdapterGuard.ForceRestore("Restaurado pelo painel");
 
-            toolTip.SetToolTip(buttonPdAuto, "Monitora 5 cortes de energia no Power Jack (incluindo boot) e ativa passthrough + GPU Eco automaticamente.");
+            toolTip.SetToolTip(buttonPdAuto, "Monitora quedas no Power Jack (incluindo boot) e ativa passthrough + GPU Eco automaticamente.");
             toolTip.SetToolTip(buttonPdManual, "Ativa passthrough, modo Silencioso e desativa a GPU dedicada imediatamente.");
             toolTip.SetToolTip(buttonPdOff, "Desativa o monitoramento do PD Guard sem alterar o limite atual da bateria.");
             toolTip.SetToolTip(buttonPdRestore, "Restaura o limite padrao da bateria (80%). Use somente na USB-C ou fonte original.");
@@ -1044,12 +1044,6 @@ namespace GHelper
             {
                 labelPdGuard.Text = (mode == PdGuardMode.Manual) ? "PD Guard: Manual" : "PD Guard: Protegido";
                 labelPdGuardStatus.Text = $"Passthrough {PdAdapterGuard.AppliedLimit}% ({PdAdapterGuard.CurrentStepWatts}W)";
-                stateColor = Color.FromArgb(245, 158, 11);
-            }
-            else if (PdAdapterGuard.RecentCutCount > 0)
-            {
-                labelPdGuard.Text = "PD Guard: Automático";
-                labelPdGuardStatus.Text = $"Cortes: {PdAdapterGuard.RecentCutCount}/{PdAdapterGuard.FlapThreshold}";
                 stateColor = Color.FromArgb(245, 158, 11);
             }
             else if (PdAdapterGuard.IsBootProbeActive)
