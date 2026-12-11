@@ -51,10 +51,10 @@ namespace GHelper.UI
                 {
                     fill = baseMode switch
                     {
-                        AsusACPI.PerformanceSilent => Color.FromArgb(34, 197, 94),                          // Emerald Green: Silencioso
+                        AsusACPI.PerformanceSilent => Color.FromArgb(34, 197, 94),                               // Emerald Green: Silencioso
                         AsusACPI.PerformanceTurbo or AsusACPI.PerformanceFullSpeed => Color.FromArgb(239, 68, 68), // Red-Orange: Turbo
-                        AsusACPI.PerformanceBalanced => Color.FromArgb(59, 130, 246),                       // Blue: Equilibrado
-                        _ => Color.FromArgb(139, 92, 246),                                                  // Violet: Modo customizado
+                        AsusACPI.PerformanceBalanced => Color.FromArgb(59, 130, 246),                            // Blue: Equilibrado
+                        _ => Color.FromArgb(139, 92, 246),                                                       // Violet: Modo customizado
                     };
                 }
 
@@ -65,10 +65,16 @@ namespace GHelper.UI
             return CreateShieldIcon(fill, rim, bolt);
         }
 
-        public static Icon CreateShieldIcon(Color fill, Color rim, Color bolt)
+        public static Bitmap CreateTitleGlyph(Color accent)
         {
-            const int size = 32;
-            using var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            return CreateShieldBitmap(accent, Color.FromArgb(26, 29, 34), Color.White, 32);
+        }
+
+        public static Bitmap CreateShieldBitmap(Color fill, Color rim, Color bolt, int size = 32)
+        {
+            var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            float scale = size / 32f;
+
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -76,33 +82,33 @@ namespace GHelper.UI
 
                 using var shieldPath = new GraphicsPath();
                 shieldPath.StartFigure();
-                shieldPath.AddLine(new PointF(16f, 2.2f), new PointF(27.5f, 5.8f));
+                shieldPath.AddLine(new PointF(16f * scale, 2.2f * scale), new PointF(27.5f * scale, 5.8f * scale));
                 shieldPath.AddBezier(
-                    new PointF(27.5f, 5.8f),
-                    new PointF(27.6f, 16.2f),
-                    new PointF(24.0f, 24.4f),
-                    new PointF(16.0f, 29.8f));
+                    new PointF(27.5f * scale, 5.8f * scale),
+                    new PointF(27.6f * scale, 16.2f * scale),
+                    new PointF(24.0f * scale, 24.4f * scale),
+                    new PointF(16.0f * scale, 29.8f * scale));
                 shieldPath.AddBezier(
-                    new PointF(16.0f, 29.8f),
-                    new PointF(8.0f, 24.4f),
-                    new PointF(4.4f, 16.2f),
-                    new PointF(4.5f, 5.8f));
+                    new PointF(16.0f * scale, 29.8f * scale),
+                    new PointF(8.0f * scale, 24.4f * scale),
+                    new PointF(4.4f * scale, 16.2f * scale),
+                    new PointF(4.5f * scale, 5.8f * scale));
                 shieldPath.CloseFigure();
 
                 using (var fillBrush = new SolidBrush(fill))
                     g.FillPath(fillBrush, shieldPath);
 
-                using (var rimPen = new Pen(rim, 2.0f) { LineJoin = LineJoin.Round })
+                using (var rimPen = new Pen(rim, 2.0f * scale) { LineJoin = LineJoin.Round })
                     g.DrawPath(rimPen, shieldPath);
 
                 var boltPts = new[]
                 {
-                    new PointF(17.8f, 6.8f),
-                    new PointF(10.8f, 17.2f),
-                    new PointF(15.6f, 17.2f),
-                    new PointF(13.8f, 25.2f),
-                    new PointF(21.4f, 14.4f),
-                    new PointF(16.4f, 14.4f),
+                    new PointF(17.8f * scale, 6.8f * scale),
+                    new PointF(10.8f * scale, 17.2f * scale),
+                    new PointF(15.6f * scale, 17.2f * scale),
+                    new PointF(13.8f * scale, 25.2f * scale),
+                    new PointF(21.4f * scale, 14.4f * scale),
+                    new PointF(16.4f * scale, 14.4f * scale),
                 };
 
                 using var boltPath = new GraphicsPath();
@@ -112,6 +118,12 @@ namespace GHelper.UI
                     g.FillPath(boltBrush, boltPath);
             }
 
+            return bmp;
+        }
+
+        public static Icon CreateShieldIcon(Color fill, Color rim, Color bolt)
+        {
+            using var bmp = CreateShieldBitmap(fill, rim, bolt, 32);
             IntPtr hIcon = bmp.GetHicon();
             try
             {

@@ -24,8 +24,7 @@ namespace GHelper
     {
         ContextMenuStrip contextMenuStrip = new CustomContextMenu();
         ToolStripMenuItem menuEco, menuStandard, menuUltimate, menuOptimized;
-        ToolStripMenuItem? menuPdGuard, menuPdGuardEnabled;
-        DonateControl donateControl;
+        ToolStripMenuItem? menuPdGuard, menuPdGuardAuto, menuPdGuardManual, menuPdGuardOff;
 
         public GPUModeControl gpuControl;
         public AllyControl allyControl;
@@ -103,7 +102,6 @@ namespace GHelper
             buttonMatrix.Text = "Matrix";
             buttonQuit.Text = Properties.Strings.Quit;
             buttonUpdates.Text = Properties.Strings.Updates;
-            buttonDonate.Text = Properties.Strings.Donate;
 
             buttonController.Text = Properties.Strings.Controller;
             labelAlly.Text = Properties.Strings.AllyController;
@@ -304,8 +302,17 @@ namespace GHelper
             labelVisual.Click += LabelVisual_Click;
             labelCharge.Click += LabelCharge_Click;
 
-            donateControl = new DonateControl(this, buttonDonate);
-            donateControl.Init();
+            buttonPdAuto.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Auto);
+            buttonPdManual.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Manual);
+            buttonPdOff.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Off);
+            buttonPdRestore.Click += (_, _) => PdAdapterGuard.ForceRestore("Restaurado pelo painel");
+
+            toolTip.SetToolTip(buttonPdAuto, "Monitora quedas no Power Jack (incluindo boot) e ativa passthrough + GPU Eco automaticamente.");
+            toolTip.SetToolTip(buttonPdManual, "Ativa e mantem passthrough + modo Silencioso + GPU Eco imediatamente.");
+            toolTip.SetToolTip(buttonPdOff, "Desativa o monitoramento do PD Guard sem alterar o limite atual da bateria.");
+            toolTip.SetToolTip(buttonPdRestore, "Restaura o limite padrao da bateria (80%). Use somente na USB-C ou fonte original.");
+
+            VisualisePdGuard();
 
             labelBacklight.ForeColor = colorStandard;
             labelBacklight.Click += LabelBacklight_Click;
@@ -947,18 +954,27 @@ namespace GHelper
             menuPdGuard = new ToolStripMenuItem("PD Adapter Guard");
             menuPdGuard.Margin = padding;
 
-            menuPdGuardEnabled = new ToolStripMenuItem("Protecao Automatica (Passthrough)");
-            menuPdGuardEnabled.Margin = padding;
-            menuPdGuardEnabled.Checked = PdAdapterGuard.IsEnabled;
-            menuPdGuardEnabled.Click += (_, _) => { PdAdapterGuard.IsEnabled = !PdAdapterGuard.IsEnabled; };
-            menuPdGuard.DropDownItems.Add(menuPdGuardEnabled);
+            menuPdGuardAuto = new ToolStripMenuItem("Automático");
+            menuPdGuardAuto.Margin = padding;
+            menuPdGuardAuto.Checked = (PdAdapterGuard.Mode == PdGuardMode.Auto);
+            menuPdGuardAuto.Click += (_, _) => { PdAdapterGuard.SetMode(PdGuardMode.Auto); };
+            menuPdGuard.DropDownItems.Add(menuPdGuardAuto);
 
-            var menuPdProtectNow = new ToolStripMenuItem("Ativar Passthrough Agora");
-            menuPdProtectNow.Margin = padding;
-            menuPdProtectNow.Click += (_, _) => { PdAdapterGuard.ForceProtect(); };
-            menuPdGuard.DropDownItems.Add(menuPdProtectNow);
+            menuPdGuardManual = new ToolStripMenuItem("Manual (Passthrough)");
+            menuPdGuardManual.Margin = padding;
+            menuPdGuardManual.Checked = (PdAdapterGuard.Mode == PdGuardMode.Manual);
+            menuPdGuardManual.Click += (_, _) => { PdAdapterGuard.SetMode(PdGuardMode.Manual); };
+            menuPdGuard.DropDownItems.Add(menuPdGuardManual);
 
-            var menuPdRestore = new ToolStripMenuItem("Restaurar Limite Padrao");
+            menuPdGuardOff = new ToolStripMenuItem("Desativar");
+            menuPdGuardOff.Margin = padding;
+            menuPdGuardOff.Checked = (PdAdapterGuard.Mode == PdGuardMode.Off);
+            menuPdGuardOff.Click += (_, _) => { PdAdapterGuard.SetMode(PdGuardMode.Off); };
+            menuPdGuard.DropDownItems.Add(menuPdGuardOff);
+
+            menuPdGuard.DropDownItems.Add("-");
+
+            var menuPdRestore = new ToolStripMenuItem("Restaurar Limite Padrão");
             menuPdRestore.Margin = padding;
             menuPdRestore.Click += (_, _) => { PdAdapterGuard.ForceRestore("Restaurado pelo menu"); };
             menuPdGuard.DropDownItems.Add(menuPdRestore);
@@ -995,10 +1011,63 @@ namespace GHelper
 
         }
 
-        public void SyncPdGuardMenuState()
+        public void VisualisePdGuard()
         {
-            if (menuPdGuardEnabled is not null)
-                menuPdGuardEnabled.Checked = PdAdapterGuard.IsEnabled;
+            if (IsDisposed) return;
+            if (InvokeRequired) { Invoke(VisualisePdGuard); return; }
+
+            PdGuardMode mode = PdAdapterGuard.Mode;
+            buttonPdAuto.BorderColor = colorEco;
+            buttonPdManual.BorderColor = Color.FromArgb(245, 158, 11);
+            buttonPdOff.BorderColor = colorGray;
+            buttonPdRestore.BorderColor = colorStandard;
+
+            buttonPdAuto.Activated = (mode == PdGuardMode.Auto);
+            buttonPdManual.Activated = (mode == PdGuardMode.Manual);
+            buttonPdOff.Activated = (mode == PdGuardMode.Off);
+            buttonPdRestore.Activated = false;
+
+            Color stateColor;
+            if (PdAdapterGuard.IsLowBatteryAlert)
+            {
+                labelPdGuard.Text = "PD Guard: Bateria <= 20%!";
+                labelPdGuardStatus.Text = "Usar USB-C / Original";
+                stateColor = colorTurbo;
+            }
+            else if (mode == PdGuardMode.Off)
+            {
+                labelPdGuard.Text = "PD Guard: Desativado";
+                labelPdGuardStatus.Text = "Desligado";
+                stateColor = colorGray;
+            }
+            else if (PdAdapterGuard.IsProtected)
+            {
+                labelPdGuard.Text = (mode == PdGuardMode.Manual) ? "PD Guard: Manual" : "PD Guard: Protegido";
+                labelPdGuardStatus.Text = $"Passthrough {PdAdapterGuard.AppliedLimit}% ({PdAdapterGuard.CurrentStepWatts}W)";
+                stateColor = Color.FromArgb(245, 158, 11);
+            }
+            else if (PdAdapterGuard.IsBootProbeActive)
+            {
+                labelPdGuard.Text = "PD Guard: Automático";
+                labelPdGuardStatus.Text = "Monitorando boot...";
+                stateColor = colorStandard;
+            }
+            else
+            {
+                labelPdGuard.Text = "PD Guard: Automático";
+                labelPdGuardStatus.Text = "Ativo";
+                stateColor = colorEco;
+            }
+
+            labelPdGuardStatus.ForeColor = stateColor;
+
+            Image? oldImg = picturePdGuard.BackgroundImage;
+            picturePdGuard.BackgroundImage = ShieldIconFactory.CreateTitleGlyph(stateColor);
+            oldImg?.Dispose();
+
+            if (menuPdGuardAuto is not null) menuPdGuardAuto.Checked = (mode == PdGuardMode.Auto);
+            if (menuPdGuardManual is not null) menuPdGuardManual.Checked = (mode == PdGuardMode.Manual);
+            if (menuPdGuardOff is not null) menuPdGuardOff.Checked = (mode == PdGuardMode.Off);
         }
 
         public void InitContextMenuTheme()
@@ -1014,8 +1083,6 @@ namespace GHelper
                 menuPdGuard.DropDown.BackColor = this.BackColor;
                 menuPdGuard.DropDown.ForeColor = this.ForeColor;
             }
-
-            donateControl?.ApplyTheme();
         }
 
         private void ButtonXGM_Click(object? sender, EventArgs e)
@@ -2133,8 +2200,8 @@ namespace GHelper
         public void VisualiseBatteryTitle(int limit)
         {
             if (InvokeRequired) { Invoke(() => VisualiseBatteryTitle(limit)); return; }
-            string suffix = PdAdapterGuard.IsLowBatteryAlert ? " [BATERIA <= 20%!]"
-                          : PdAdapterGuard.IsProtected ? " [PD Passthrough]"
+            string suffix = PdAdapterGuard.IsLowBatteryAlert ? " [<= 20%!]"
+                          : PdAdapterGuard.IsProtected ? " [PD]"
                           : "";
             labelBatteryTitle.Text = Properties.Strings.BatteryChargeLimit + ": " + limit.ToString() + "%" + suffix;
             labelBatteryTitle.ForeColor = PdAdapterGuard.IsLowBatteryAlert

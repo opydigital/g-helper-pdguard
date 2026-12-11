@@ -4,6 +4,13 @@ using System.Media;
 
 namespace GHelper.Battery
 {
+    public enum PdGuardMode
+    {
+        Off = 0,
+        Auto = 1,
+        Manual = 2
+    }
+
     public static class PdAdapterGuard
     {
         private static readonly int[] DefaultStepWatts = [40, 35, 25, 20];
@@ -31,23 +38,20 @@ namespace GHelper.Battery
         private static int _lastChargerSrc;
         private static int _stepIndex;
 
+        public static PdGuardMode Mode
+        {
+            get
+            {
+                int raw = AppConfig.Get("pd_guard_mode", -1);
+                if (raw >= 0 && raw <= 2) return (PdGuardMode)raw;
+                return AppConfig.Get("pd_guard", 1) != 0 ? PdGuardMode.Auto : PdGuardMode.Off;
+            }
+        }
+
         public static bool IsEnabled
         {
-            get => AppConfig.Get("pd_guard", 1) != 0;
-            set
-            {
-                AppConfig.Set("pd_guard", value ? 1 : 0);
-                Logger.WriteLine($"PD Guard enabled = {value}");
-                if (!value && IsProtected)
-                {
-                    RestoreDefaults("PD Guard desativado pelo usuario");
-                }
-                else
-                {
-                    RefreshUi();
-                    SyncTimerInterval();
-                }
-            }
+            get => Mode != PdGuardMode.Off;
+            set => SetMode(value ? PdGuardMode.Auto : PdGuardMode.Off);
         }
 
         public static int DefaultLimit => Math.Clamp(AppConfig.Get("pd_default_limit", 80), 40, 100);
@@ -70,6 +74,55 @@ namespace GHelper.Battery
         public static int AppliedLimit { get; private set; } = 80;
         public static int CurrentStepWatts { get; private set; } = DefaultStepWatts[0];
 
+        public static void SetMode(PdGuardMode mode)
+        {
+            RunOnUi(() =>
+            {
+                PdGuardMode prev = Mode;
+                AppConfig.Set("pd_guard_mode", (int)mode);
+                AppConfig.Set("pd_guard", mode == PdGuardMode.Off ? 0 : 1);
+                Logger.WriteLine($"PD Guard mode: {prev} -> {mode}");
+
+                if (mode == PdGuardMode.Off)
+                {
+                    // Stop monitoring/alerts safely WITHOUT forcing limit back to 80% on Barrel
+                    IsBootProbeActive = false;
+                    IsProtected = false;
+                    IsLowBatteryAlert = false;
+                    _verifyPending = false;
+                    _pendingBarrelCheck = false;
+                    _disconnectSinceMs = 0;
+                    _lastLowBatAlertMs = 0;
+                    FlapTimesMs.Clear();
+                    RefreshUi();
+                    SyncTimerInterval();
+                    return;
+                }
+
+                if (mode == PdGuardMode.Manual)
+                {
+                    IsBootProbeActive = false;
+                    ActivateProtectionStep(0, Environment.TickCount64);
+                    CheckLowBatteryAlert();
+                    SyncTimerInterval();
+                    return;
+                }
+
+                // PdGuardMode.Auto
+                if (prev == PdGuardMode.Off)
+                {
+                    var ps = SystemInformation.PowerStatus;
+                    _lastOnline = ps.PowerLineStatus == PowerLineStatus.Online;
+                    _lastChargerSrc = ReadChargerSource();
+                    FlapTimesMs.Clear();
+                }
+
+                CheckLowBatteryAlert();
+                RefreshUi();
+                SyncTimerInterval();
+            });
+        }
+
         public static void Init()
         {
             if (_initialized) return;
@@ -88,21 +141,40 @@ namespace GHelper.Battery
             _pollTimer = new System.Windows.Forms.Timer { Interval = 1000 };
             _pollTimer.Tick += (_, _) => OnTick();
 
-            if (IsEnabled && StartupProbeSeconds > 0)
+            PdGuardMode mode = Mode;
+            if (mode == PdGuardMode.Manual)
+            {
+                int pct = GetBatteryPercent(ps);
+                int limit = ComputePassthroughLimit(pct);
+                IsProtected = true;
+                AppliedLimit = limit;
+                CurrentStepWatts = DefaultStepWatts[0];
+                BatteryControl.SetBatteryChargeLimit(limit);
+                if (Modes.GetCurrent() != AsusACPI.PerformanceSilent)
+                    Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceSilent);
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(500);
+                    ApplyStepWattsOnly(CurrentStepWatts);
+                });
+                CheckLowBatteryAlert();
+            }
+            else if (mode == PdGuardMode.Auto && StartupProbeSeconds > 0)
             {
                 StartProbe("startup");
             }
-            else
+            else if (mode == PdGuardMode.Auto)
             {
                 CheckLowBatteryAlert();
             }
 
             _pollTimer.Start();
             SyncTimerInterval();
+            RefreshUi();
 
             Logger.WriteLine(
-                $"PdAdapterGuard initialized (enabled={IsEnabled}, probe={StartupProbeSeconds}s, " +
-                $"src={_lastChargerSrc}, bat={(int)Math.Round(ps.BatteryLifePercent * 100)}%, limit={AppliedLimit}%)");
+                $"PdAdapterGuard initialized (mode={mode}, probe={StartupProbeSeconds}s, " +
+                $"src={_lastChargerSrc}, bat={GetBatteryPercent(ps)}%, limit={AppliedLimit}%)");
         }
 
         public static void Dispose()
@@ -140,12 +212,15 @@ namespace GHelper.Battery
                     _lastChargerSrc = src;
                 }
 
-                CheckStartupDropCycle(now);
-
-                PruneFlaps(now);
-                if (FlapTimesMs.Count >= FlapThreshold)
+                if (Mode == PdGuardMode.Auto)
                 {
-                    HandleThresholdReached(now);
+                    CheckStartupDropCycle(now);
+
+                    PruneFlaps(now);
+                    if (FlapTimesMs.Count >= FlapThreshold)
+                    {
+                        HandleThresholdReached(now);
+                    }
                 }
 
                 CheckLowBatteryAlert(now);
@@ -165,11 +240,11 @@ namespace GHelper.Battery
                 _lastOnline = ps.PowerLineStatus == PowerLineStatus.Online;
                 _lastChargerSrc = ReadChargerSource();
 
-                if (IsEnabled && StartupProbeSeconds > 0)
+                if (Mode == PdGuardMode.Auto && StartupProbeSeconds > 0)
                 {
                     StartProbe("resume");
                 }
-                else
+                else if (IsEnabled)
                 {
                     CheckLowBatteryAlert();
                 }
@@ -180,18 +255,18 @@ namespace GHelper.Battery
 
         public static void ForceProtect()
         {
-            RunOnUi(() =>
-            {
-                IsBootProbeActive = false;
-                ActivateProtectionStep(0, Environment.TickCount64);
-                SyncTimerInterval();
-            });
+            SetMode(PdGuardMode.Manual);
         }
 
         public static void ForceRestore(string reason = "Manual")
         {
             RunOnUi(() =>
             {
+                if (Mode == PdGuardMode.Manual)
+                {
+                    AppConfig.Set("pd_guard_mode", (int)PdGuardMode.Auto);
+                    AppConfig.Set("pd_guard", 1);
+                }
                 RestoreDefaults(reason);
                 SyncTimerInterval();
             });
@@ -209,20 +284,28 @@ namespace GHelper.Battery
 
         private static void OnTick()
         {
-            if (!IsEnabled) return;
+            PdGuardMode mode = Mode;
+            if (mode == PdGuardMode.Off)
+            {
+                SyncTimerInterval();
+                return;
+            }
 
             long now = Environment.TickCount64;
-            CheckStartupDropCycle(now);
-            PruneFlaps(now);
+            if (mode == PdGuardMode.Auto)
+            {
+                CheckStartupDropCycle(now);
+                PruneFlaps(now);
 
-            if (FlapTimesMs.Count >= FlapThreshold)
-            {
-                HandleThresholdReached(now);
-            }
-            else if (_pendingBarrelCheck && now >= _barrelCheckAtMs)
-            {
-                _pendingBarrelCheck = false;
-                HandleThresholdReached(now);
+                if (FlapTimesMs.Count >= FlapThreshold)
+                {
+                    HandleThresholdReached(now);
+                }
+                else if (_pendingBarrelCheck && now >= _barrelCheckAtMs)
+                {
+                    _pendingBarrelCheck = false;
+                    HandleThresholdReached(now);
+                }
             }
 
             CheckLowBatteryAlert(now);
@@ -249,7 +332,7 @@ namespace GHelper.Battery
                 }
             }
 
-            // Continuous passthrough maintenance while on Barrel adapter
+            // Continuous passthrough maintenance while on Barrel adapter (both Auto & Manual modes)
             if (src == AsusACPI.ChargerBarrel || src == (AsusACPI.ChargerBarrel | AsusACPI.ChargerUSB))
             {
                 if (pct <= MinLimit)
@@ -282,21 +365,24 @@ namespace GHelper.Battery
                 }
             }
 
-            // Auto-restore on native USB-C PD or sustained battery disconnect
-            if (src == AsusACPI.ChargerUSB)
+            // Auto-restore only runs in Auto mode (Manual mode keeps passthrough locked until changed/restored)
+            if (mode == PdGuardMode.Auto)
             {
-                RestoreDefaults("USB-C PD nativa detectada");
-            }
-            else if (src == 0)
-            {
-                if (_disconnectSinceMs == 0)
-                    _disconnectSinceMs = now;
-                else if ((now - _disconnectSinceMs) >= DisconnectRestoreSeconds * 1000L)
-                    RestoreDefaults($"Desplugado em bateria por {DisconnectRestoreSeconds}s");
-            }
-            else
-            {
-                _disconnectSinceMs = 0;
+                if (src == AsusACPI.ChargerUSB)
+                {
+                    RestoreDefaults("USB-C PD nativa detectada");
+                }
+                else if (src == 0)
+                {
+                    if (_disconnectSinceMs == 0)
+                        _disconnectSinceMs = now;
+                    else if ((now - _disconnectSinceMs) >= DisconnectRestoreSeconds * 1000L)
+                        RestoreDefaults($"Desplugado em bateria por {DisconnectRestoreSeconds}s");
+                }
+                else
+                {
+                    _disconnectSinceMs = 0;
+                }
             }
 
             SyncTimerInterval();
@@ -433,7 +519,6 @@ namespace GHelper.Battery
                 dgpuWasDisabled = true;
             }
 
-            // Re-apply step watts after modeControl finishes applying Silent defaults
             _ = Task.Run(async () =>
             {
                 await Task.Delay(500);
@@ -592,7 +677,8 @@ namespace GHelper.Battery
         private static void SyncTimerInterval()
         {
             if (_pollTimer is null) return;
-            int desired = (IsBootProbeActive || _pendingBarrelCheck) ? 500
+            int desired = (Mode == PdGuardMode.Off) ? 5000
+                        : (IsBootProbeActive || _pendingBarrelCheck) ? 500
                         : (IsProtected || FlapTimesMs.Count > 0 || _disconnectSinceMs != 0 || IsLowBatteryAlert) ? 1000
                         : 5000;
             if (_pollTimer.Interval != desired)
@@ -605,7 +691,7 @@ namespace GHelper.Battery
             {
                 Program.settingsForm?.VisualiseIcon();
                 Program.settingsForm?.VisualiseBatteryTitle(AppConfig.Get("charge_limit", AppliedLimit));
-                Program.settingsForm?.SyncPdGuardMenuState();
+                Program.settingsForm?.VisualisePdGuard();
             });
         }
 

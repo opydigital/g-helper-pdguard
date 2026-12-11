@@ -47,9 +47,18 @@ namespace GHelper
             labelBattery = new Label();
             pictureBattery = new PictureBox();
             labelBatteryTitle = new Label();
+            panelPdGuard = new Panel();
+            tablePdGuard = new TableLayoutPanel();
+            buttonPdAuto = new RButton();
+            buttonPdManual = new RButton();
+            buttonPdOff = new RButton();
+            buttonPdRestore = new RButton();
+            panelPdGuardTitle = new Panel();
+            labelPdGuardStatus = new Label();
+            picturePdGuard = new PictureBox();
+            labelPdGuard = new Label();
             panelFooter = new Panel();
             tableButtons = new TableLayoutPanel();
-            buttonDonate = new RBadgeButton();
             buttonQuit = new RButton();
             buttonUpdates = new RButton();
             checkStartup = new CheckBox();
@@ -150,6 +159,10 @@ namespace GHelper
             panelBattery.SuspendLayout();
             panelBatteryTitle.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBattery).BeginInit();
+            panelPdGuard.SuspendLayout();
+            tablePdGuard.SuspendLayout();
+            panelPdGuardTitle.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)picturePdGuard).BeginInit();
             panelFooter.SuspendLayout();
             tableButtons.SuspendLayout();
             panelPerformance.SuspendLayout();
@@ -396,13 +409,175 @@ namespace GHelper
             // 
             // labelBatteryTitle
             // 
+            labelBatteryTitle.AutoSize = true;
             labelBatteryTitle.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             labelBatteryTitle.Location = new Point(43, 0);
             labelBatteryTitle.Margin = new Padding(8, 0, 8, 0);
             labelBatteryTitle.Name = "labelBatteryTitle";
-            labelBatteryTitle.Size = new Size(467, 32);
+            labelBatteryTitle.Size = new Size(360, 32);
             labelBatteryTitle.TabIndex = 37;
             labelBatteryTitle.Text = "Battery Charge Limit";
+            // 
+            // panelPdGuard
+            // 
+            panelPdGuard.AutoSize = true;
+            panelPdGuard.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            panelPdGuard.Controls.Add(tablePdGuard);
+            panelPdGuard.Controls.Add(panelPdGuardTitle);
+            panelPdGuard.Dock = DockStyle.Top;
+            panelPdGuard.Location = new Point(11, 1560);
+            panelPdGuard.Margin = new Padding(0);
+            panelPdGuard.Name = "panelPdGuard";
+            panelPdGuard.Padding = new Padding(20, 11, 20, 4);
+            panelPdGuard.Size = new Size(827, 122);
+            panelPdGuard.TabIndex = 7;
+            // 
+            // tablePdGuard
+            // 
+            tablePdGuard.AutoSize = true;
+            tablePdGuard.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            tablePdGuard.ColumnCount = 4;
+            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            tablePdGuard.Controls.Add(buttonPdAuto, 0, 0);
+            tablePdGuard.Controls.Add(buttonPdManual, 1, 0);
+            tablePdGuard.Controls.Add(buttonPdOff, 2, 0);
+            tablePdGuard.Controls.Add(buttonPdRestore, 3, 0);
+            tablePdGuard.Dock = DockStyle.Top;
+            tablePdGuard.Location = new Point(20, 51);
+            tablePdGuard.Margin = new Padding(8, 4, 8, 4);
+            tablePdGuard.Name = "tablePdGuard";
+            tablePdGuard.RowCount = 1;
+            tablePdGuard.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
+            tablePdGuard.Size = new Size(787, 68);
+            tablePdGuard.TabIndex = 44;
+            // 
+            // buttonPdAuto
+            // 
+            buttonPdAuto.Activated = false;
+            buttonPdAuto.BackColor = SystemColors.ControlLightLight;
+            buttonPdAuto.BorderColor = Color.Transparent;
+            buttonPdAuto.BorderRadius = 5;
+            buttonPdAuto.CausesValidation = false;
+            buttonPdAuto.Dock = DockStyle.Fill;
+            buttonPdAuto.FlatAppearance.BorderSize = 0;
+            buttonPdAuto.FlatStyle = FlatStyle.Flat;
+            buttonPdAuto.ForeColor = SystemColors.ControlText;
+            buttonPdAuto.Location = new Point(4, 4);
+            buttonPdAuto.Margin = new Padding(4);
+            buttonPdAuto.Name = "buttonPdAuto";
+            buttonPdAuto.Secondary = false;
+            buttonPdAuto.Size = new Size(188, 60);
+            buttonPdAuto.TabIndex = 1;
+            buttonPdAuto.Text = "Automático";
+            buttonPdAuto.UseVisualStyleBackColor = false;
+            // 
+            // buttonPdManual
+            // 
+            buttonPdManual.Activated = false;
+            buttonPdManual.BackColor = SystemColors.ControlLightLight;
+            buttonPdManual.BorderColor = Color.Transparent;
+            buttonPdManual.BorderRadius = 5;
+            buttonPdManual.CausesValidation = false;
+            buttonPdManual.Dock = DockStyle.Fill;
+            buttonPdManual.FlatAppearance.BorderSize = 0;
+            buttonPdManual.FlatStyle = FlatStyle.Flat;
+            buttonPdManual.ForeColor = SystemColors.ControlText;
+            buttonPdManual.Location = new Point(200, 4);
+            buttonPdManual.Margin = new Padding(4);
+            buttonPdManual.Name = "buttonPdManual";
+            buttonPdManual.Secondary = false;
+            buttonPdManual.Size = new Size(188, 60);
+            buttonPdManual.TabIndex = 2;
+            buttonPdManual.Text = "Manual";
+            buttonPdManual.UseVisualStyleBackColor = false;
+            // 
+            // buttonPdOff
+            // 
+            buttonPdOff.Activated = false;
+            buttonPdOff.BackColor = SystemColors.ControlLightLight;
+            buttonPdOff.BorderColor = Color.Transparent;
+            buttonPdOff.BorderRadius = 5;
+            buttonPdOff.CausesValidation = false;
+            buttonPdOff.Dock = DockStyle.Fill;
+            buttonPdOff.FlatAppearance.BorderSize = 0;
+            buttonPdOff.FlatStyle = FlatStyle.Flat;
+            buttonPdOff.ForeColor = SystemColors.ControlText;
+            buttonPdOff.Location = new Point(396, 4);
+            buttonPdOff.Margin = new Padding(4);
+            buttonPdOff.Name = "buttonPdOff";
+            buttonPdOff.Secondary = false;
+            buttonPdOff.Size = new Size(188, 60);
+            buttonPdOff.TabIndex = 3;
+            buttonPdOff.Text = "Desativar";
+            buttonPdOff.UseVisualStyleBackColor = false;
+            // 
+            // buttonPdRestore
+            // 
+            buttonPdRestore.Activated = false;
+            buttonPdRestore.BackColor = SystemColors.ControlLightLight;
+            buttonPdRestore.BorderColor = Color.Transparent;
+            buttonPdRestore.BorderRadius = 5;
+            buttonPdRestore.CausesValidation = false;
+            buttonPdRestore.Dock = DockStyle.Fill;
+            buttonPdRestore.FlatAppearance.BorderSize = 0;
+            buttonPdRestore.FlatStyle = FlatStyle.Flat;
+            buttonPdRestore.ForeColor = SystemColors.ControlText;
+            buttonPdRestore.Location = new Point(592, 4);
+            buttonPdRestore.Margin = new Padding(4);
+            buttonPdRestore.Name = "buttonPdRestore";
+            buttonPdRestore.Secondary = false;
+            buttonPdRestore.Size = new Size(191, 60);
+            buttonPdRestore.TabIndex = 4;
+            buttonPdRestore.Text = "Restaurar";
+            buttonPdRestore.UseVisualStyleBackColor = false;
+            // 
+            // panelPdGuardTitle
+            // 
+            panelPdGuardTitle.Controls.Add(labelPdGuardStatus);
+            panelPdGuardTitle.Controls.Add(picturePdGuard);
+            panelPdGuardTitle.Controls.Add(labelPdGuard);
+            panelPdGuardTitle.Dock = DockStyle.Top;
+            panelPdGuardTitle.Location = new Point(20, 11);
+            panelPdGuardTitle.Margin = new Padding(4);
+            panelPdGuardTitle.Name = "panelPdGuardTitle";
+            panelPdGuardTitle.Padding = new Padding(0, 0, 0, 4);
+            panelPdGuardTitle.Size = new Size(787, 40);
+            panelPdGuardTitle.TabIndex = 43;
+            // 
+            // labelPdGuardStatus
+            // 
+            labelPdGuardStatus.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            labelPdGuardStatus.Location = new Point(455, 0);
+            labelPdGuardStatus.Margin = new Padding(8, 0, 8, 0);
+            labelPdGuardStatus.Name = "labelPdGuardStatus";
+            labelPdGuardStatus.Size = new Size(324, 34);
+            labelPdGuardStatus.TabIndex = 42;
+            labelPdGuardStatus.Text = "";
+            labelPdGuardStatus.TextAlign = ContentAlignment.TopRight;
+            // 
+            // picturePdGuard
+            // 
+            picturePdGuard.BackgroundImageLayout = ImageLayout.Zoom;
+            picturePdGuard.Location = new Point(8, 3);
+            picturePdGuard.Margin = new Padding(4);
+            picturePdGuard.Name = "picturePdGuard";
+            picturePdGuard.Size = new Size(32, 32);
+            picturePdGuard.TabIndex = 41;
+            picturePdGuard.TabStop = false;
+            // 
+            // labelPdGuard
+            // 
+            labelPdGuard.AutoSize = true;
+            labelPdGuard.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            labelPdGuard.Location = new Point(43, 0);
+            labelPdGuard.Margin = new Padding(8, 0, 8, 0);
+            labelPdGuard.Name = "labelPdGuard";
+            labelPdGuard.Size = new Size(190, 32);
+            labelPdGuard.TabIndex = 40;
+            labelPdGuard.Text = "PD Guard";
             // 
             // panelFooter
             // 
@@ -420,14 +595,11 @@ namespace GHelper
             // tableButtons
             // 
             tableButtons.AutoSize = true;
-            tableButtons.ColumnCount = 3;
-            tableButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3333321F));
-            tableButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3333321F));
-            tableButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3333321F));
-            tableButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 27F));
-            tableButtons.Controls.Add(buttonDonate, 0, 0);
-            tableButtons.Controls.Add(buttonQuit, 2, 0);
-            tableButtons.Controls.Add(buttonUpdates, 1, 0);
+            tableButtons.ColumnCount = 2;
+            tableButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tableButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tableButtons.Controls.Add(buttonUpdates, 0, 0);
+            tableButtons.Controls.Add(buttonQuit, 1, 0);
             tableButtons.Dock = DockStyle.Top;
             tableButtons.Location = new Point(20, 10);
             tableButtons.Margin = new Padding(8, 4, 8, 4);
@@ -436,27 +608,6 @@ namespace GHelper
             tableButtons.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tableButtons.Size = new Size(787, 58);
             tableButtons.TabIndex = 25;
-            // 
-            // buttonDonate
-            // 
-            buttonDonate.Activated = false;
-            buttonDonate.BackColor = SystemColors.ControlLight;
-            buttonDonate.Badge = 0;
-            buttonDonate.BorderColor = Color.Transparent;
-            buttonDonate.BorderRadius = 2;
-            buttonDonate.Dock = DockStyle.Top;
-            buttonDonate.FlatStyle = FlatStyle.Flat;
-            buttonDonate.Image = Properties.Resources.icons8_heart_32;
-            buttonDonate.ImageAlign = ContentAlignment.MiddleRight;
-            buttonDonate.Location = new Point(4, 5);
-            buttonDonate.Margin = new Padding(4, 5, 4, 5);
-            buttonDonate.Name = "buttonDonate";
-            buttonDonate.Secondary = true;
-            buttonDonate.Size = new Size(254, 48);
-            buttonDonate.TabIndex = 3;
-            buttonDonate.Text = "&Donate";
-            buttonDonate.TextImageRelation = TextImageRelation.ImageBeforeText;
-            buttonDonate.UseVisualStyleBackColor = false;
             // 
             // buttonQuit
             // 
@@ -467,11 +618,11 @@ namespace GHelper
             buttonQuit.Dock = DockStyle.Top;
             buttonQuit.FlatStyle = FlatStyle.Flat;
             buttonQuit.Image = Properties.Resources.icons8_quit_32;
-            buttonQuit.Location = new Point(528, 5);
+            buttonQuit.Location = new Point(398, 5);
             buttonQuit.Margin = new Padding(4, 5, 4, 5);
             buttonQuit.Name = "buttonQuit";
             buttonQuit.Secondary = true;
-            buttonQuit.Size = new Size(255, 48);
+            buttonQuit.Size = new Size(385, 48);
             buttonQuit.TabIndex = 2;
             buttonQuit.Text = "&Quit";
             buttonQuit.TextAlign = ContentAlignment.MiddleRight;
@@ -488,11 +639,11 @@ namespace GHelper
             buttonUpdates.FlatStyle = FlatStyle.Flat;
             buttonUpdates.Image = Properties.Resources.icons8_software_32_white;
             buttonUpdates.ImageAlign = ContentAlignment.MiddleRight;
-            buttonUpdates.Location = new Point(266, 5);
+            buttonUpdates.Location = new Point(4, 5);
             buttonUpdates.Margin = new Padding(4, 5, 4, 5);
             buttonUpdates.Name = "buttonUpdates";
             buttonUpdates.Secondary = true;
-            buttonUpdates.Size = new Size(254, 48);
+            buttonUpdates.Size = new Size(385, 48);
             buttonUpdates.TabIndex = 1;
             buttonUpdates.Text = "&Updates";
             buttonUpdates.TextImageRelation = TextImageRelation.ImageBeforeText;
@@ -2070,6 +2221,7 @@ namespace GHelper
             Controls.Add(panelVersion);
             Controls.Add(panelStartup);
             Controls.Add(panelBattery);
+            Controls.Add(panelPdGuard);
             Controls.Add(panelPeripherals);
             Controls.Add(panelKeyboard);
             Controls.Add(panelRearLight);
@@ -2099,6 +2251,12 @@ namespace GHelper
             panelBattery.ResumeLayout(false);
             panelBatteryTitle.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)pictureBattery).EndInit();
+            panelPdGuard.ResumeLayout(false);
+            panelPdGuard.PerformLayout();
+            tablePdGuard.ResumeLayout(false);
+            panelPdGuardTitle.ResumeLayout(false);
+            panelPdGuardTitle.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)picturePdGuard).EndInit();
             panelFooter.ResumeLayout(false);
             panelFooter.PerformLayout();
             tableButtons.ResumeLayout(false);
@@ -2257,8 +2415,17 @@ namespace GHelper
         private Label labelBacklight;
         private Panel panelVersion;
         private Label labelVersion;
-        private RBadgeButton buttonDonate;
         private RButton buttonEnergySaver;
+        private Panel panelPdGuard;
+        private TableLayoutPanel tablePdGuard;
+        private RButton buttonPdAuto;
+        private RButton buttonPdManual;
+        private RButton buttonPdOff;
+        private RButton buttonPdRestore;
+        private Panel panelPdGuardTitle;
+        private Label labelPdGuardStatus;
+        private PictureBox picturePdGuard;
+        private Label labelPdGuard;
         private RButton buttonAmdOled;
         private RButton buttonArmoury;
         private RButton buttonHDRControl;
