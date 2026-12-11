@@ -334,7 +334,7 @@ namespace GHelper.Battery
             }
 
             // Continuous passthrough maintenance while on Barrel adapter (both Auto & Manual modes)
-            if (src == AsusACPI.ChargerBarrel || src == (AsusACPI.ChargerBarrel | AsusACPI.ChargerUSB))
+            if (IsBarrelSource(src))
             {
                 if (pct <= MinLimit)
                 {
@@ -369,7 +369,7 @@ namespace GHelper.Battery
             // Auto-restore only runs in Auto mode (Manual mode keeps passthrough + GPU Eco locked until changed/restored)
             if (mode == PdGuardMode.Auto)
             {
-                if (src == AsusACPI.ChargerUSB)
+                if (IsUsbCSource(src))
                 {
                     RestoreDefaults("USB-C PD nativa detectada");
                 }
@@ -398,8 +398,8 @@ namespace GHelper.Battery
 
             IsBootProbeActive = true;
             _probeUntilMs = now + StartupProbeSeconds * 1000L;
-            _sawBarrelInProbe = (src == 1 || src == 3) && online;
-            _sawOfflineInProbe = !online || src == 0;
+            _sawBarrelInProbe = IsBarrelSource(src) && online;
+            _sawOfflineInProbe = !online || src <= 0;
 
             Logger.WriteLine(
                 $"PD Guard probe ({reason}) ativo por {StartupProbeSeconds}s " +
@@ -430,12 +430,12 @@ namespace GHelper.Battery
             _lastOnline = online;
             _lastChargerSrc = src;
 
-            if ((src == 1 || src == 3) && online)
+            if (IsBarrelSource(src) && online)
                 _sawBarrelInProbe = true;
-            if (!online || src == 0)
+            if (!online || src <= 0)
                 _sawOfflineInProbe = true;
 
-            if (!IsProtected && _sawBarrelInProbe && _sawOfflineInProbe && (src == 1 || src == 3) && online)
+            if (!IsProtected && _sawBarrelInProbe && _sawOfflineInProbe && IsBarrelSource(src) && online)
             {
                 IsBootProbeActive = false;
                 Logger.WriteLine($"PD Guard WARN: ciclo de queda detectado na inicializacao (src={src}, bat={GetBatteryPercent(ps)}%).");
@@ -458,15 +458,15 @@ namespace GHelper.Battery
 
             _pendingBarrelCheck = false;
 
-            if (src == AsusACPI.ChargerUSB)
+            if (IsUsbCSource(src))
             {
-                Logger.WriteLine("PD Guard: cortes ignorados porque fonte ativa eh USB-C PD nativa (src=2).");
+                Logger.WriteLine($"PD Guard: cortes ignorados porque fonte ativa eh USB-C PD nativa (src={src}).");
                 FlapTimesMs.Clear();
                 RefreshUi();
                 return;
             }
 
-            if (src != 1 && src != 3)
+            if (!IsBarrelSource(src))
             {
                 FlapTimesMs.Clear();
                 RefreshUi();
@@ -634,7 +634,7 @@ namespace GHelper.Battery
             bool charging = (ps.BatteryChargeStatus & BatteryChargeStatus.Charging) != 0;
             int src = ReadChargerSource();
 
-            if (pct >= LowBatteryAlertPercent + 5 || (src == AsusACPI.ChargerUSB && charging))
+            if (pct >= LowBatteryAlertPercent + 5 || (IsUsbCSource(src) && charging))
             {
                 if (IsLowBatteryAlert)
                 {
@@ -645,7 +645,7 @@ namespace GHelper.Battery
                 return;
             }
 
-            if (pct <= LowBatteryAlertPercent && src != AsusACPI.ChargerUSB)
+            if (pct <= LowBatteryAlertPercent && !IsUsbCSource(src))
             {
                 long repeatMs = LowBatteryRepeatMinutes * 60_000L;
                 bool firstTrigger = !IsLowBatteryAlert;
@@ -663,6 +663,10 @@ namespace GHelper.Battery
                 }
             }
         }
+
+        private static bool IsBarrelSource(int src) => src > 0 && (src & AsusACPI.ChargerBarrel) != 0;
+
+        private static bool IsUsbCSource(int src) => src > 0 && (src & AsusACPI.ChargerBarrel) == 0;
 
         private static int ComputePassthroughLimit(int batteryPct)
         {
