@@ -37,24 +37,24 @@ namespace GHelper.UI
             {
                 if (lowBatteryAlert)
                 {
-                    fill = Color.FromArgb(220, 38, 38);   // Crimson Red: bateria <= 20%
+                    fill = Color.FromArgb(220, 38, 38);   // Crimson Red: battery <= 20%
                 }
                 else if (pdProtected)
                 {
-                    fill = Color.FromArgb(245, 158, 11);  // Amber / Gold: passthrough PD ativo
+                    fill = Color.FromArgb(245, 158, 11);  // Amber / Gold: PD passthrough active
                 }
                 else if (bootProbeActive)
                 {
-                    fill = Color.FromArgb(14, 165, 233);  // Sky Blue: probe inicializacao / pos-suspensao
+                    fill = Color.FromArgb(14, 165, 233);  // Sky Blue: startup / post-resume probe
                 }
                 else
                 {
                     fill = baseMode switch
                     {
-                        AsusACPI.PerformanceSilent => Color.FromArgb(34, 197, 94),                               // Emerald Green: Silencioso
-                        AsusACPI.PerformanceTurbo or AsusACPI.PerformanceFullSpeed => Color.FromArgb(239, 68, 68), // Red-Orange: Turbo
-                        AsusACPI.PerformanceBalanced => Color.FromArgb(59, 130, 246),                            // Blue: Equilibrado
-                        _ => Color.FromArgb(139, 92, 246),                                                       // Violet: Modo customizado
+                        AsusACPI.PerformanceSilent => Color.FromArgb(34, 197, 94),                               // Emerald Green: Silent
+                        AsusACPI.PerformanceTurbo or AsusACPI.PerformanceFullSpeed => Color.FromArgb(239, 68, 68), // Red-Orange: Turbo / FullSpeed
+                        AsusACPI.PerformanceBalanced => Color.FromArgb(59, 130, 246),                            // Blue: Balanced
+                        _ => Color.FromArgb(139, 92, 246),                                                       // Violet: Custom mode
                     };
                 }
 

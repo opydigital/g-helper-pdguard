@@ -1,0 +1,26 @@
+{
+  "description": "Live-calibrated G-Helper Silent preset (slot 2) for stable AMD Ryzen 7 7735HS + Radeon 680M iGPU operation (Turbo Boost disabled, iGPU unlocked, GPU Eco) using a 100W USB-C PD charger on the ASUS TUF FA617NT Barrel Power Jack.",
+  "ghelper_mode_2": {
+    "performance_mode": 2,
+    "gpu_mode": 0,
+    "charge_limit": 80,
+    "limit_total_2": 40,
+    "limit_slow_2": 40,
+    "limit_fast_2": 40,
+    "limit_cpu_2": 20,
+    "auto_apply_power_2": 1,
+    "auto_boost_2": 0,
+    "cpu_temp_2": 75,
+    "powermode_2": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+    "scheme_2": "0997156c-8a3f-4f75-8e0a-db16c484c1cf"
+  },
+  "windows_power_plan_setup_commands": [
+    "powercfg /duplicatescheme 381b4222-f694-41f0-9685-ff5bb260df2e",
+    "powercfg /changename <NEW_GUID> \"Eco (Adapter)\" \"Boost-free low-inrush profile with unlocked iGPU for USB-C PD Barrel adapter\"",
+    "powercfg /setacvalueindex <NEW_GUID> SUB_PROCESSOR PROCTHROTTLEMIN 5",
+    "powercfg /setacvalueindex <NEW_GUID> SUB_PROCESSOR PROCTHROTTLEMAX 100",
+    "powercfg /setacvalueindex <NEW_GUID> SUB_PROCESSOR be337238-0d82-4146-a960-4f3749d470c7 0",
+    "powercfg /setacvalueindex <NEW_GUID> e276e160-7cb0-43c6-b20b-73f5dce39954 a1662ab2-9d34-4e53-ba8b-2639b9e20857 3",
+    "powercfg /setacvalueindex <NEW_GUID> c763b4ec-0e50-4b6b-9bed-2b92a6ee884e 7ec1751b-60ed-4588-afb5-9819d3d77d90 2"
+  ]
+}

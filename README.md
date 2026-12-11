@@ -1,68 +1,91 @@
 # G-Helper PD Guard (`g-helper-pdguard`)
 
-Fork independente e minimalista do [**G-Helper**](https://github.com/seerge/g-helper) (`upstream-base`), com proteção nativa contra cortes de energia em notebooks **ASUS TUF / ROG** alimentados via **carregadores USB-C PD conectados ao Power Jack padrão (Barrel)** com adaptadores `20 V`.
+Independent, minimalist fork of [**G-Helper**](https://github.com/seerge/g-helper) (`upstream-base`) built to keep **ASUS TUF / ROG** laptops stable when powered through **USB-C PD chargers connected to the standard DC Barrel Power Jack (`6.0×3.7mm`) via a `20V` PD trigger adapter**.
 
-Calibrado e validado ao vivo em um **ASUS TUF Gaming A16 Advantage Edition (`FA617NT`)** — Ryzen 7 7735HS + Radeon 680M (iGPU) + Radeon RX 7700S (dGPU).
-
----
-
-## Por que este fork existe? (Diagnóstico de hardware)
-
-Ao utilizar um carregador USB-C PD de `100 W` via adaptador no **Power Jack (Barrel)**, o Embedded Controller (EC) identifica a entrada como fonte original de `240 W`:
-
-1. **Inrush de carga rápida na bateria:** diferente da porta USB-C PD nativa (`UCM-UCSI DPM`), no Power Jack o carregador entra em corte cíclico (**OCP**, `Offline ↔ Online`) sempre que tenta recarregar a bateria acima do limite do carregador PD. Apenas em **passthrough** (`BatteryLimit` abaixo da carga atual) a energia estabiliza.
-2. **Trava de VBIOS/SmartShift na RX 7700S:** leituras diretas via `atiadlxx.dll` (`ADL2_Overdrive_Caps = -8` e `ADL2_New_QueryPMLogData_Get`) confirmaram que o Power Jack mantém piso mínimo de `99 W` total / `68 W` dGPU independentemente dos limites ACPI. Cargas 3D na dGPU desarmam imediatamente fontes PD de `100 W`.
-3. **Picos de Turbo Boost na APU:** com **GPU Eco** (`0x00090020 = 1`), **Boost desligado** (`PERFBOOSTMODE = 0`), **`40 W` plataforma / `20 W` CPU** e plano `Eco (Adaptador)`, a APU + **Radeon 680M (iGPU)** sustenta carga combinada com **0 cortes**.
+Tested and live-calibrated on an **ASUS TUF Gaming A16 Advantage Edition (`FA617NT`)** — AMD Ryzen 7 7735HS + Radeon 680M (iGPU) + Radeon RX 7700S (dGPU).
 
 ---
 
-## Funcionalidades integradas ao G-Helper
+## Problem Statement
 
-- **Painel minimalista `PD Guard` na janela principal (`G-Helper PD Guard`):** botões nativos **Automático**, **Manual**, **Desativar** e **Restaurar** (espelhados no submenu da bandeja), substituindo o botão *Doar*.
-  - **Automático:** monitora quedas no Power Jack (`2` cortes em `10 s`, inclusive janela ativa de `30 s` / `500 ms` logo após boot e suspensão) e aciona *passthrough* + **desativação da dGPU (`GPU Eco`)** com alerta ao usuário.
-  - **Manual:** ativa e trava *passthrough* + modo Silencioso + **desativação da GPU dedicada (`GPU Eco`)** imediatamente.
-  - **Desativar:** interrompe o monitoramento sem alterar o limite atual da bateria (evitando disparo acidental de recarga no Power Jack).
-  - **Restaurar:** restaura o limite padrão (`80%`) para uso com USB-C PD nativa ou fonte original de `240 W`.
-- **Passthrough contínuo + Desativação da dGPU:** em quedas no carregador PD, reduz `BatteryLimit` (`0x00120057`) abaixo da bateria atual (acompanhando descidas graduais até o piso de `40%`), aplica degraus `40 → 35 → 25 → 20 W` (`20 W` CPU) e **desativa a dGPU via G-Helper (`GPU Eco`, `gpu_mode = 0`)** emitindo alerta ao usuário.
-- **Restauração automática (`Modo Automático`):** ao detectar **USB-C PD nativa (`ChargerMode = 2`)** ou permanecer em bateria por `>= 6 s`, restaura o limite padrão (`80%`).
-- **Alerta de bateria baixa (`<= 20%`):** emite alerta sonoro + balão de aviso + escudo vermelho solicitando recarga pela porta **USB-C** ou pela **fonte original no Power Jack**.
-- **Ícone dinâmico de escudo com raio na bandeja (`app/UI/ShieldIconFactory.cs`):**
-  - 🟢 **Verde:** Modo *Silencioso*
-  - 🔵 **Azul:** Modo *Equilibrado*
-  - 🔴 **Vermelho-laranja:** Modo *Turbo / FullSpeed*
-  - 🟣 **Roxo:** Modo customizado
-  - 🩵 **Azul celeste:** *Probe* ativo na inicialização / pós-suspensão (`30 s`)
-  - 🟠 **Âmbar:** *PD Passthrough* ativo
-  - 🚨 **Vermelho carmesim:** Alerta de bateria `<= 20%`
-- **Privilégios Administrativos nativos (`requireAdministrator`):** gravado no manifesto e integrado às tarefas agendadas (`RunLevel=Highest`) do G-Helper.
+Using a `100W` USB-C PD charger with a `20V` Barrel adapter triggers repeated power cutouts (**`Offline ↔ Online` overcurrent protection loop**) under normal Windows usage, battery charging, CPU Turbo Boost spikes, or 3D dGPU workloads.
+
+### Why this happens (Hardware & Firmware Root Causes)
+
+1. **No Input Current DPM on the Barrel Jack (`ChargerMode = 1`):**
+   - On the **native USB-C PD port (`ChargerMode = 2` / `0x12`)**, the Windows `UCM-UCSI` controller enforces Dynamic Power Management (DPM) directly in the charger IC — e.g., automatically throttling battery charging under CPU load (`29.6W → 16.0W`) without tripping the adapter.
+   - On the **Barrel Power Jack (`ChargerMode = 1`)**, the ASUS Embedded Controller (EC) identifies a `240W` original DC brick and unlocks full fast-charge inrush current. Whenever the battery tries to charge on a `100W` PD adapter, total input draw exceeds `100W` (`~5A` @ `20V`) and immediately trips OCP.
+2. **Locked Mobile VBIOS & Hard `99W / 68W` SmartShift Floor on Barrel:**
+   - Direct AMD ADL2 probing (`ADL2_Overdrive_Caps`) returns **`rc = -8`** (unsupported/locked) on both the Radeon 680M and RX 7700S.
+   - Live `ADL2_New_QueryPMLogData_Get` telemetry proves the EC/VBIOS enforces a hard floor of **`99W` total / `68W` dGPU** in Balanced/Silent (and `107W / 74W` in Turbo) on Barrel regardless of `\\.\ATKACPI` PPT commands (`0x00120075`, `A0/A3/B0/B1/C1`) or fan curves. Any sustained 3D load on the RX 7700S exceeds `100W` total system draw and disconnects the PD adapter.
+3. **APU Turbo Boost Transient Spikes:**
+   - Enabling CPU Turbo Boost (*Efficient Enabled*) at `45W` triggers power cutouts even in pure battery passthrough (`9` cuts in `12s` observed live). Disabling CPU Boost (`PERFBOOSTMODE = 0`) with a **`40W` platform / `20W` CPU** cap keeps **Radeon 680M iGPU** gaming/compute completely stable with **`0` cutouts** (up to `28.4W` RAPL PKG).
 
 ---
 
-## Chaves opcionais no `%AppData%\GHelper\config.json`
+## Solution Integrated into This Fork
 
-| Chave | Padrão | Descrição |
+This fork preserves upstream G-Helper's fan/power/GPU/display/peripheral features while removing the **Donate** button and integrating native USB-C PD protection directly into the UI, tray icon, and ACPI control loop:
+
+- **Minimalist `PD Guard` Panel (`Auto` | `Manual` | `Disable` | `Restore`):**
+  - **Auto:** Monitors Barrel cutouts (`2` cutouts within `10s`, `800ms` debounce) plus an active **`30s` (`500ms`) startup/post-resume drop-cycle probe**. Automatically switches to battery **passthrough**, Silent mode (`40 → 35 → 25 → 20W` step-down, `20W` CPU limit), and disables the **dedicated GPU (`GPU Eco`)** with a warning alert.
+  - **Manual:** Immediately locks battery **passthrough**, switches to Silent mode, and disables the **dedicated GPU (`GPU Eco`)** without auto-restoring on transient disconnects.
+  - **Disable:** Stops PD Guard monitoring without raising the active battery limit back to `80%` (preventing accidental fast-charge cutouts on the Barrel adapter).
+  - **Restore:** Restores the default charge limit (`80%`) for use on native USB-C PD or the original `240W` charger.
+- **Continuous Battery Passthrough Tracking:** Computes `BatteryLimit` (`0x00120057`) in `5%` increments safely below current battery charge (`MarginPercent = 5`), stepping down automatically if battery charge slowly drifts downward until the ASUS `40%` firmware floor.
+- **Auto-Restore on Safe Power Sources (in `Auto` mode):** Automatically restores default limits (`80%`) when switched to **native USB-C PD** (bitwise `ChargerMode > 0 && (ChargerMode & 1) == 0`, matching EC flags such as `2` or `18` / `0x12`) or after sustained battery operation (`>= 6s`).
+- **Low-Battery Alert (`<= 20%`):** Fires a sound + warning balloon notification + crimson tray shield when battery reaches `<= 20%` away from native USB-C PD, advising the user to charge via the native USB-C port or original Power Jack brick.
+- **Dynamic Mode-Colored Shield & Bolt Tray Icon (`app/UI/ShieldIconFactory.cs`):**
+  - 🟢 **Emerald Green:** `Silent` mode
+  - 🔵 **Blue:** `Balanced` mode
+  - 🔴 **Red-Orange:** `Turbo` / `FullSpeed` mode
+  - 🟣 **Violet:** Custom mode
+  - 🩵 **Sky Blue:** `30s` startup / post-resume drop-cycle probe active
+  - 🟠 **Amber:** `PD Guard` passthrough protection active
+  - 🚨 **Crimson Red:** Low battery warning (`<= 20%`)
+  - Fully compatible with G-Helper's monochrome tray icon toggle.
+- **Display Refresh Rate Fix:** Runs `ScreenControl.AutoScreen()` when Barrel power settles in protected mode so automatic refresh-rate switching (`60Hz ↔ 165Hz`) recovers cleanly instead of staying stuck at `60Hz`.
+- **Native Elevation (`requireAdministrator`):** Embedded UAC manifest integrated with G-Helper's `RunLevel=Highest` scheduled startup tasks.
+
+---
+
+## Documentation Index
+
+- **[Technical Analysis & Hardware Telemetry](docs/TECHNICAL_ANALYSIS.md)** — Detailed root-cause investigation, `\\.\ATKACPI` endpoints, AMD ADL2 SmartShift floor measurements, and fork architecture.
+- **[Configuration & Usage Guide](docs/CONFIGURATION_AND_USAGE.md)** — Calibrated Windows `Eco (Adapter)` power plan setup, `config.json` keys, UI workflow, and known hardware limitations.
+- **[Calibrated Silent Preset](presets/ghelper-silent-preset.json)** — Ready-to-use G-Helper `mode 2` settings + `powercfg` commands for `FA617NT`.
+- **[Changelog](CHANGELOG.md)** — Version history and changes from upstream `seerge/g-helper`.
+
+---
+
+## Quick Configuration (`%AppData%\GHelper\config.json`)
+
+| Key | Default | Description |
 | :--- | :---: | :--- |
-| `pd_guard_mode` | `1` | `0` = Desativado, `1` = Automático, `2` = Manual. |
-| `pd_flap_threshold` | `2` | Quantidade de quedas na janela para acionar o modo Automático. |
-| `pd_window_sec` | `10` | Janela em segundos para contagem das quedas. |
-| `pd_debounce_ms` | `800` | Intervalo mínimo em ms entre duas quedas consecutivas. |
-| `pd_default_limit` | `80` | Limite restaurado ao sair do modo protegido. |
-| `pd_min_limit` | `40` | Piso mínimo aceito pelo firmware ASUS. |
-| `pd_margin_percent` | `5` | Margem abaixo da bateria atual para *passthrough*. |
-| `pd_low_bat_pct` | `20` | Percentual que dispara alerta de recarga USB-C / fonte original. |
-| `pd_low_bat_repeat_min` | `5` | Intervalo (minutos) para repetição do alerta de bateria baixa. |
-| `pd_startup_probe_sec` | `30` | Janela ativa na inicialização / retorno de suspensão. |
-| `pd_disable_dgpu` | `1` | Desativa a dGPU (`GPU Eco`) e alerta ao ocorrer corte de energia. |
-| `pd_restore_gpu` | `0` | Se `1`, religa a dGPU ao sair do modo protegido (`0` mantém Eco). |
-| `pd_cpu_limit_watts` | `20` | Limite `PPT_CPUB0` reservando margem energética para a iGPU. |
+| `pd_guard_mode` | `1` | `0` = Disabled, `1` = Auto, `2` = Manual |
+| `pd_default_limit` | `80` | Charge limit restored when exiting protected mode |
+| `pd_min_limit` | `40` | ASUS firmware minimum hardware charge limit |
+| `pd_margin_percent` | `5` | Margin kept below current battery percentage for passthrough |
+| `pd_flap_threshold` | `2` | Cutouts required within `pd_window_sec` to trigger Auto mode |
+| `pd_window_sec` | `10` | Sliding window (seconds) for cutout detection |
+| `pd_debounce_ms` | `800` | Minimum interval (ms) between counted cutout events |
+| `pd_startup_probe_sec` | `30` | Active `500ms` polling window at startup and sleep resume |
+| `pd_disconnect_restore_sec` | `6` | Seconds on battery before Auto mode restores defaults |
+| `pd_low_bat_pct` | `20` | Low-battery warning threshold |
+| `pd_low_bat_repeat_min` | `5` | Repeat interval (minutes) for low-battery warning |
+| `pd_disable_dgpu` | `1` | Automatically disables dGPU (`GPU Eco`) on PD charger cutout |
+| `pd_restore_gpu` | `0` | `1` = re-enable dGPU on restore; `0` = keep Eco until changed |
+| `pd_cpu_limit_watts` | `20` | `PPT_CPUB0` CPU cap reserving headroom for the Radeon 680M iGPU |
 
 ---
 
-## Compilação (.NET 10 SDK / Win-x64)
+## Build & Publish
+
+Requires **.NET 10 SDK** on Windows x64:
 
 ```powershell
 dotnet build app\GHelper.csproj -c Release -p:Platform=x64
 dotnet publish app\GHelper.csproj -c Release -r win-x64 --no-self-contained -p:Platform=x64 -p:PublishSingleFile=true -o dist
 ```
 
-O binário final é gerado em `dist\GHelper.exe`.
+Output binaries are generated in `dist\GHelper.exe` and `dist\GHelper.zip`.

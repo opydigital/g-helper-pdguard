@@ -259,7 +259,7 @@ namespace GHelper.Battery
             SetMode(PdGuardMode.Manual);
         }
 
-        public static void ForceRestore(string reason = "Manual")
+        public static void ForceRestore(string reason = "Manual restore")
         {
             RunOnUi(() =>
             {
@@ -327,7 +327,7 @@ namespace GHelper.Battery
                 _verifyPending = false;
                 if (charging && pct > MinLimit)
                 {
-                    Logger.WriteLine("PD Guard: reaplicando limite passthrough apos evento externo.");
+                    Logger.WriteLine("PD Guard: reapplying passthrough limit after external change.");
                     int limit = ComputePassthroughLimit(pct);
                     ApplyChargeLimitAndStepWatts(limit, DefaultStepWatts[_stepIndex]);
                 }
@@ -343,7 +343,7 @@ namespace GHelper.Battery
                         _floor40Warned = true;
                         ShowAlert(
                             warn: true,
-                            $"Bateria em {pct}% (piso minimo de {MinLimit}%). Conecte na porta USB-C ou fonte original para recarregar.");
+                            $"Battery at {pct}% (ASUS {MinLimit}% firmware floor). Charge via native USB-C or original Power Jack adapter.");
                     }
                 }
                 else
@@ -360,7 +360,7 @@ namespace GHelper.Battery
                             ApplyChargeLimitAndStepWatts(target, DefaultStepWatts[_stepIndex]);
                             ShowAlert(
                                 warn: false,
-                                $"Limite passthrough reduzido para {target}% (bateria em {pct}%).");
+                                $"Passthrough limit lowered to {target}% (battery at {pct}%).");
                         }
                     }
                 }
@@ -371,14 +371,14 @@ namespace GHelper.Battery
             {
                 if (IsUsbCSource(src))
                 {
-                    RestoreDefaults("USB-C PD nativa detectada");
+                    RestoreDefaults("Native USB-C PD detected");
                 }
                 else if (src == 0)
                 {
                     if (_disconnectSinceMs == 0)
                         _disconnectSinceMs = now;
                     else if ((now - _disconnectSinceMs) >= DisconnectRestoreSeconds * 1000L)
-                        RestoreDefaults($"Desplugado em bateria por {DisconnectRestoreSeconds}s");
+                        RestoreDefaults($"Unplugged on battery for {DisconnectRestoreSeconds}s");
                 }
                 else
                 {
@@ -402,7 +402,7 @@ namespace GHelper.Battery
             _sawOfflineInProbe = !online || src <= 0;
 
             Logger.WriteLine(
-                $"PD Guard probe ({reason}) ativo por {StartupProbeSeconds}s " +
+                $"PD Guard probe ({reason}) active for {StartupProbeSeconds}s " +
                 $"(src={src}, bat={GetBatteryPercent(ps)}%, online={online}).");
             RefreshUi();
         }
@@ -414,7 +414,7 @@ namespace GHelper.Battery
             if (now >= _probeUntilMs)
             {
                 IsBootProbeActive = false;
-                Logger.WriteLine($"PD Guard probe de inicializacao ({StartupProbeSeconds}s) concluido sem cortes.");
+                Logger.WriteLine($"PD Guard startup probe ({StartupProbeSeconds}s) completed cleanly.");
                 RefreshUi();
                 return;
             }
@@ -438,7 +438,7 @@ namespace GHelper.Battery
             if (!IsProtected && _sawBarrelInProbe && _sawOfflineInProbe && IsBarrelSource(src) && online)
             {
                 IsBootProbeActive = false;
-                Logger.WriteLine($"PD Guard WARN: ciclo de queda detectado na inicializacao (src={src}, bat={GetBatteryPercent(ps)}%).");
+                Logger.WriteLine($"PD Guard WARN: startup drop cycle detected on Power Jack (src={src}, bat={GetBatteryPercent(ps)}%).");
                 ActivateProtectionStep(0, now, PdGuardMode.Auto);
             }
         }
@@ -460,7 +460,7 @@ namespace GHelper.Battery
 
             if (IsUsbCSource(src))
             {
-                Logger.WriteLine($"PD Guard: cortes ignorados porque fonte ativa eh USB-C PD nativa (src={src}).");
+                Logger.WriteLine($"PD Guard: cutouts ignored because active power source is native USB-C PD (src={src}).");
                 FlapTimesMs.Clear();
                 RefreshUi();
                 return;
@@ -475,7 +475,7 @@ namespace GHelper.Battery
 
             if (!IsProtected)
             {
-                Logger.WriteLine($"PD Guard: {FlapTimesMs.Count} quedas em {WindowSeconds}s no Power Jack (src={src}). Ativando protecao.");
+                Logger.WriteLine($"PD Guard: {FlapTimesMs.Count} cutouts in {WindowSeconds}s on Power Jack (src={src}). Activating protection.");
                 IsBootProbeActive = false;
                 ActivateProtectionStep(0, now, PdGuardMode.Auto);
             }
@@ -500,7 +500,7 @@ namespace GHelper.Battery
                 AppConfig.Set("gpu_mode", AsusACPI.GPUModeEco);
                 Program.gpuControl?.SetGPUEco(1);
                 _disabledGpuByGuard = true;
-                Logger.WriteLine($"PD Guard: dGPU desativada (GPUEco: {ecoNow} -> 1 | force={forceDisable}).");
+                Logger.WriteLine($"PD Guard: dGPU disabled (GPUEco: {ecoNow} -> 1 | force={forceDisable}).");
                 return true;
             }
 
@@ -554,20 +554,20 @@ namespace GHelper.Battery
                 ShowAlert(
                     warn: dgpuWasDisabled,
                     dgpuWasDisabled
-                        ? $"Modo Manual PD Guard: GPU dedicada desativada (Eco) e passthrough em {limit}% ({platW}W)."
-                        : $"Modo Manual PD Guard: GPU Eco ativo e passthrough em {limit}% ({platW}W).");
+                        ? $"Manual PD Guard: Dedicated GPU disabled (Eco) and passthrough set to {limit}% ({platW}W)."
+                        : $"Manual PD Guard: GPU Eco active and passthrough set to {limit}% ({platW}W).");
             }
             else if (dgpuWasDisabled)
             {
                 ShowAlert(
                     warn: true,
-                    $"GPU dedicada desativada (modo Eco) devido a corte no carregador PD. Passthrough em {limit}% ({platW}W).");
+                    $"Dedicated GPU disabled (Eco mode) due to USB-C PD charger cutout. Passthrough set to {limit}% ({platW}W).");
             }
             else
             {
                 ShowAlert(
                     warn: false,
-                    $"PD Guard ativado (degrau {_stepIndex + 1}/{DefaultStepWatts.Length}): {platW}W, limite {limit}% (passthrough).");
+                    $"PD Guard activated (step {_stepIndex + 1}/{DefaultStepWatts.Length}): {platW}W, battery limit {limit}% (passthrough).");
             }
         }
 
@@ -620,9 +620,9 @@ namespace GHelper.Battery
                 Program.gpuControl?.SetGPUEco(0);
             }
 
-            Logger.WriteLine($"PD Guard restaurado ({reason}): BatteryLimit={defLimit}%, RestoreGPU={reEnableGpu}.");
+            Logger.WriteLine($"PD Guard restored ({reason}): BatteryLimit={defLimit}%, RestoreGPU={reEnableGpu}.");
             RefreshUi();
-            ShowAlert(warn: false, $"{reason}: limite padrao de {defLimit}% restaurado.");
+            ShowAlert(warn: false, $"{reason}: default {defLimit}% battery limit restored.");
         }
 
         private static void CheckLowBatteryAlert(long now = 0)
@@ -659,7 +659,7 @@ namespace GHelper.Battery
 
                     ShowAlert(
                         warn: true,
-                        $"Bateria em {pct}%! Carregue pela porta USB-C ou conecte a fonte original no Power Jack.");
+                        $"Battery at {pct}%! Charge via the native USB-C port or connect the original Power Jack adapter.");
                 }
             }
         }

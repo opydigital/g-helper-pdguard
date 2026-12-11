@@ -471,7 +471,7 @@ namespace GHelper
             buttonPdAuto.Secondary = false;
             buttonPdAuto.Size = new Size(188, 60);
             buttonPdAuto.TabIndex = 1;
-            buttonPdAuto.Text = "Automático";
+            buttonPdAuto.Text = "Auto";
             buttonPdAuto.UseVisualStyleBackColor = false;
             // 
             // buttonPdManual
@@ -511,7 +511,7 @@ namespace GHelper
             buttonPdOff.Secondary = false;
             buttonPdOff.Size = new Size(188, 60);
             buttonPdOff.TabIndex = 3;
-            buttonPdOff.Text = "Desativar";
+            buttonPdOff.Text = "Disable";
             buttonPdOff.UseVisualStyleBackColor = false;
             // 
             // buttonPdRestore
@@ -531,7 +531,7 @@ namespace GHelper
             buttonPdRestore.Secondary = false;
             buttonPdRestore.Size = new Size(191, 60);
             buttonPdRestore.TabIndex = 4;
-            buttonPdRestore.Text = "Restaurar";
+            buttonPdRestore.Text = "Restore";
             buttonPdRestore.UseVisualStyleBackColor = false;
             // 
             // panelPdGuardTitle

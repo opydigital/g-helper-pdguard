@@ -305,12 +305,12 @@ namespace GHelper
             buttonPdAuto.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Auto);
             buttonPdManual.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Manual);
             buttonPdOff.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Off);
-            buttonPdRestore.Click += (_, _) => PdAdapterGuard.ForceRestore("Restaurado pelo painel");
+            buttonPdRestore.Click += (_, _) => PdAdapterGuard.ForceRestore("Restored from panel");
 
-            toolTip.SetToolTip(buttonPdAuto, "Monitora quedas no Power Jack (incluindo boot) e ativa passthrough + GPU Eco automaticamente.");
-            toolTip.SetToolTip(buttonPdManual, "Ativa passthrough, modo Silencioso e desativa a GPU dedicada imediatamente.");
-            toolTip.SetToolTip(buttonPdOff, "Desativa o monitoramento do PD Guard sem alterar o limite atual da bateria.");
-            toolTip.SetToolTip(buttonPdRestore, "Restaura o limite padrao da bateria (80%). Use somente na USB-C ou fonte original.");
+            toolTip.SetToolTip(buttonPdAuto, "Monitors Power Jack cutouts (including startup/resume) and enables passthrough + GPU Eco automatically.");
+            toolTip.SetToolTip(buttonPdManual, "Immediately locks battery passthrough, Silent mode, and disables the dedicated GPU.");
+            toolTip.SetToolTip(buttonPdOff, "Disables PD Guard monitoring without changing the current battery charge limit.");
+            toolTip.SetToolTip(buttonPdRestore, "Restores default battery limit (80%). Use only on native USB-C PD or the original charger.");
 
             VisualisePdGuard();
 
@@ -954,7 +954,7 @@ namespace GHelper
             menuPdGuard = new ToolStripMenuItem("PD Adapter Guard");
             menuPdGuard.Margin = padding;
 
-            menuPdGuardAuto = new ToolStripMenuItem("Automático");
+            menuPdGuardAuto = new ToolStripMenuItem("Auto");
             menuPdGuardAuto.Margin = padding;
             menuPdGuardAuto.Checked = (PdAdapterGuard.Mode == PdGuardMode.Auto);
             menuPdGuardAuto.Click += (_, _) => { PdAdapterGuard.SetMode(PdGuardMode.Auto); };
@@ -966,7 +966,7 @@ namespace GHelper
             menuPdGuardManual.Click += (_, _) => { PdAdapterGuard.SetMode(PdGuardMode.Manual); };
             menuPdGuard.DropDownItems.Add(menuPdGuardManual);
 
-            menuPdGuardOff = new ToolStripMenuItem("Desativar");
+            menuPdGuardOff = new ToolStripMenuItem("Disable");
             menuPdGuardOff.Margin = padding;
             menuPdGuardOff.Checked = (PdAdapterGuard.Mode == PdGuardMode.Off);
             menuPdGuardOff.Click += (_, _) => { PdAdapterGuard.SetMode(PdGuardMode.Off); };
@@ -974,9 +974,9 @@ namespace GHelper
 
             menuPdGuard.DropDownItems.Add("-");
 
-            var menuPdRestore = new ToolStripMenuItem("Restaurar Limite Padrão");
+            var menuPdRestore = new ToolStripMenuItem("Restore Default Limit");
             menuPdRestore.Margin = padding;
-            menuPdRestore.Click += (_, _) => { PdAdapterGuard.ForceRestore("Restaurado pelo menu"); };
+            menuPdRestore.Click += (_, _) => { PdAdapterGuard.ForceRestore("Restored from tray menu"); };
             menuPdGuard.DropDownItems.Add(menuPdRestore);
 
             contextMenuStrip.Items.Add(menuPdGuard);
@@ -1030,32 +1030,32 @@ namespace GHelper
             Color stateColor;
             if (PdAdapterGuard.IsLowBatteryAlert)
             {
-                labelPdGuard.Text = "PD Guard: Bateria <= 20%!";
-                labelPdGuardStatus.Text = "Usar USB-C / Original";
+                labelPdGuard.Text = "PD Guard: Battery <= 20%!";
+                labelPdGuardStatus.Text = "Use USB-C / Original";
                 stateColor = colorTurbo;
             }
             else if (mode == PdGuardMode.Off)
             {
-                labelPdGuard.Text = "PD Guard: Desativado";
-                labelPdGuardStatus.Text = "Desligado";
+                labelPdGuard.Text = "PD Guard: Disabled";
+                labelPdGuardStatus.Text = "Off";
                 stateColor = colorGray;
             }
             else if (PdAdapterGuard.IsProtected)
             {
-                labelPdGuard.Text = (mode == PdGuardMode.Manual) ? "PD Guard: Manual" : "PD Guard: Protegido";
+                labelPdGuard.Text = (mode == PdGuardMode.Manual) ? "PD Guard: Manual" : "PD Guard: Protected";
                 labelPdGuardStatus.Text = $"Passthrough {PdAdapterGuard.AppliedLimit}% ({PdAdapterGuard.CurrentStepWatts}W)";
                 stateColor = Color.FromArgb(245, 158, 11);
             }
             else if (PdAdapterGuard.IsBootProbeActive)
             {
-                labelPdGuard.Text = "PD Guard: Automático";
-                labelPdGuardStatus.Text = "Monitorando boot...";
+                labelPdGuard.Text = "PD Guard: Auto";
+                labelPdGuardStatus.Text = "Monitoring boot...";
                 stateColor = colorStandard;
             }
             else
             {
-                labelPdGuard.Text = "PD Guard: Automático";
-                labelPdGuardStatus.Text = "Ativo";
+                labelPdGuard.Text = "PD Guard: Auto";
+                labelPdGuardStatus.Text = "Active";
                 stateColor = colorEco;
             }
 
