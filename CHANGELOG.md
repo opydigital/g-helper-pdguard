@@ -2,6 +2,16 @@
 
 All notable changes in **G-Helper PD Guard** (`opydigital/g-helper-pdguard`), forked from [`seerge/g-helper`](https://github.com/seerge/g-helper) (`upstream-base`).
 
+## [0.02a] — 2026-12-13
+
+### Changed
+- **Simplified `PD Guard` Panel (`Auto` | `Manual` | `Disable`):** Removed the redundant **Restore** button from the settings panel and tray submenu (`Disable` now stops protection and switches performance mode to **Balanced** while preserving the current GPU Eco/Standard state).
+- **Silent Default Power Profile:** Initial `Auto` / `Manual` PD Guard activation uses **Silent** mode's standard configured power limits instead of applying an extra step-0 platform cap; secondary wattage step-down (`35 → 25 → 20W`) only runs if cutouts persist.
+
+### Fixed
+- **Battery Charge Limit Persistence (`90% → 100%` overrun):** Re-applies `SetBatteryChargeLimit()` when exiting `chargeFull` (`UnSetBatteryLimitFull`), syncs Windows `ChargingRate` registry on every limit update, initializes `sliderBattery.Value` from `charge_limit` before wiring events, and prevents `100%` slider drags from overwriting `pd_default_limit`.
+- **Visual Mode Persistence & Color Profiles:** Persisted `force_visual` across launches so dismissed HDR/internal-screen-off overlays stay dismissed after sensor updates, added recursive `.icm` scanning + flat extraction in `ColorProfileHelper`, fixed `tableVisual` column count when only 1 gamut exists, deduplicated install click handlers, and fixed enum unboxing in `ComboGamut_SelectedValueChanged`.
+
 ## [0.01a] — 2026-12-11
 
 ### Added

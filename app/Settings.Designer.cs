@@ -52,7 +52,6 @@ namespace GHelper
             buttonPdAuto = new RButton();
             buttonPdManual = new RButton();
             buttonPdOff = new RButton();
-            buttonPdRestore = new RButton();
             panelPdGuardTitle = new Panel();
             labelPdGuardStatus = new Label();
             picturePdGuard = new PictureBox();
@@ -436,15 +435,13 @@ namespace GHelper
             // 
             tablePdGuard.AutoSize = true;
             tablePdGuard.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            tablePdGuard.ColumnCount = 4;
-            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
-            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
-            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
-            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
+            tablePdGuard.ColumnCount = 3;
+            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3333321F));
+            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3333321F));
+            tablePdGuard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3333321F));
             tablePdGuard.Controls.Add(buttonPdAuto, 0, 0);
             tablePdGuard.Controls.Add(buttonPdManual, 1, 0);
             tablePdGuard.Controls.Add(buttonPdOff, 2, 0);
-            tablePdGuard.Controls.Add(buttonPdRestore, 3, 0);
             tablePdGuard.Dock = DockStyle.Top;
             tablePdGuard.Location = new Point(20, 51);
             tablePdGuard.Margin = new Padding(8, 4, 8, 4);
@@ -469,7 +466,7 @@ namespace GHelper
             buttonPdAuto.Margin = new Padding(4);
             buttonPdAuto.Name = "buttonPdAuto";
             buttonPdAuto.Secondary = false;
-            buttonPdAuto.Size = new Size(188, 60);
+            buttonPdAuto.Size = new Size(254, 60);
             buttonPdAuto.TabIndex = 1;
             buttonPdAuto.Text = "Auto";
             buttonPdAuto.UseVisualStyleBackColor = false;
@@ -485,11 +482,11 @@ namespace GHelper
             buttonPdManual.FlatAppearance.BorderSize = 0;
             buttonPdManual.FlatStyle = FlatStyle.Flat;
             buttonPdManual.ForeColor = SystemColors.ControlText;
-            buttonPdManual.Location = new Point(200, 4);
+            buttonPdManual.Location = new Point(266, 4);
             buttonPdManual.Margin = new Padding(4);
             buttonPdManual.Name = "buttonPdManual";
             buttonPdManual.Secondary = false;
-            buttonPdManual.Size = new Size(188, 60);
+            buttonPdManual.Size = new Size(254, 60);
             buttonPdManual.TabIndex = 2;
             buttonPdManual.Text = "Manual";
             buttonPdManual.UseVisualStyleBackColor = false;
@@ -505,34 +502,14 @@ namespace GHelper
             buttonPdOff.FlatAppearance.BorderSize = 0;
             buttonPdOff.FlatStyle = FlatStyle.Flat;
             buttonPdOff.ForeColor = SystemColors.ControlText;
-            buttonPdOff.Location = new Point(396, 4);
+            buttonPdOff.Location = new Point(528, 4);
             buttonPdOff.Margin = new Padding(4);
             buttonPdOff.Name = "buttonPdOff";
             buttonPdOff.Secondary = false;
-            buttonPdOff.Size = new Size(188, 60);
+            buttonPdOff.Size = new Size(255, 60);
             buttonPdOff.TabIndex = 3;
             buttonPdOff.Text = "Disable";
             buttonPdOff.UseVisualStyleBackColor = false;
-            // 
-            // buttonPdRestore
-            // 
-            buttonPdRestore.Activated = false;
-            buttonPdRestore.BackColor = SystemColors.ControlLightLight;
-            buttonPdRestore.BorderColor = Color.Transparent;
-            buttonPdRestore.BorderRadius = 5;
-            buttonPdRestore.CausesValidation = false;
-            buttonPdRestore.Dock = DockStyle.Fill;
-            buttonPdRestore.FlatAppearance.BorderSize = 0;
-            buttonPdRestore.FlatStyle = FlatStyle.Flat;
-            buttonPdRestore.ForeColor = SystemColors.ControlText;
-            buttonPdRestore.Location = new Point(592, 4);
-            buttonPdRestore.Margin = new Padding(4);
-            buttonPdRestore.Name = "buttonPdRestore";
-            buttonPdRestore.Secondary = false;
-            buttonPdRestore.Size = new Size(191, 60);
-            buttonPdRestore.TabIndex = 4;
-            buttonPdRestore.Text = "Restore";
-            buttonPdRestore.UseVisualStyleBackColor = false;
             // 
             // panelPdGuardTitle
             // 
@@ -2421,7 +2398,6 @@ namespace GHelper
         private RButton buttonPdAuto;
         private RButton buttonPdManual;
         private RButton buttonPdOff;
-        private RButton buttonPdRestore;
         private Panel panelPdGuardTitle;
         private Label labelPdGuardStatus;
         private PictureBox picturePdGuard;

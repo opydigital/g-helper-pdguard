@@ -39,6 +39,7 @@ namespace GHelper.Battery
             chargeFull = false;
             Logger.WriteLine("Battery fully charged");
             Program.settingsForm.Invoke(Program.settingsForm.VisualiseBatteryFull);
+            SetBatteryChargeLimit();
         }
 
         public static void AutoBattery(bool init = false)
@@ -80,7 +81,7 @@ namespace GHelper.Battery
                 else if (limit < 60) limit = 60;
             }
 
-            if (setLimit > 0) SetAsusChargeLimit(limit);
+            SetAsusChargeLimit(limit);
 
             Program.acpi.DeviceSet(AsusACPI.BatteryLimit, limit, "BatteryLimit");
 

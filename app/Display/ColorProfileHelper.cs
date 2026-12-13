@@ -719,6 +719,15 @@ namespace GHelper.Display
                     ZipFile.ExtractToDirectory(tempZipPath, extractPath, true);
 
                     File.Delete(tempZipPath);
+
+                    // Flatten any nested .icm files extracted into subfolders so ASUS/Windows color tools find them directly
+                    foreach (string icmFile in Directory.GetFiles(extractPath, "*.icm", SearchOption.AllDirectories))
+                    {
+                        string destFile = Path.Combine(extractPath, Path.GetFileName(icmFile));
+                        if (!string.Equals(icmFile, destFile, StringComparison.OrdinalIgnoreCase))
+                            File.Copy(icmFile, destFile, true);
+                    }
+                    Logger.WriteLine($"Color profiles ready in {extractPath}: {Directory.GetFiles(extractPath, "*.icm", SearchOption.AllDirectories).Length} .icm files");
                 }
                 catch (Exception ex)
                 {

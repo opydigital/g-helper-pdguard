@@ -27,11 +27,12 @@ Using a `100W` USB-C PD charger with a `20V` Barrel adapter triggers repeated po
 
 This fork preserves upstream G-Helper's fan/power/GPU/display/peripheral features while removing the **Donate** button and integrating native USB-C PD protection directly into the UI, tray icon, and ACPI control loop:
 
-- **Minimalist `PD Guard` Panel (`Auto` | `Manual` | `Disable` | `Restore`):**
-  - **Auto:** Monitors Barrel cutouts (`2` cutouts within `10s`, `800ms` debounce) plus an active **`30s` (`500ms`) startup/post-resume drop-cycle probe**. Automatically switches to battery **passthrough**, Silent mode (`40 → 35 → 25 → 20W` step-down, `20W` CPU limit), and disables the **dedicated GPU (`GPU Eco`)** with a warning alert.
-  - **Manual:** Immediately locks battery **passthrough**, switches to Silent mode, and disables the **dedicated GPU (`GPU Eco`)** without auto-restoring on transient disconnects.
-  - **Disable:** Stops PD Guard monitoring without raising the active battery limit back to `80%` (preventing accidental fast-charge cutouts on the Barrel adapter).
-  - **Restore:** Restores the default charge limit (`80%`) for use on native USB-C PD or the original `240W` charger.
+- **Minimalist `PD Guard` Panel (`Auto` | `Manual` | `Disable`):**
+  - **Auto:** Monitors Barrel cutouts (`2` cutouts within `10s`, `800ms` debounce) plus an active **`30s` (`500ms`) startup/post-resume drop-cycle probe**. Automatically switches to battery **passthrough**, applies **Silent** mode's standard configured power limits (with `35 → 25 → 20W` secondary step-down only if cutouts continue), and disables the **dedicated GPU (`GPU Eco`)** with a warning alert.
+  - **Manual:** Immediately locks battery **passthrough**, switches to **Silent** mode using Silent's configured power limits, and disables the **dedicated GPU (`GPU Eco`)** without auto-restoring on transient disconnects.
+  - **Disable:** Stops PD Guard monitoring and switches performance mode back to **Balanced** while **preserving the current GPU state** (`Eco` or `Standard`) and without raising the active battery limit back to `80%` mid-session.
+- **Reliable Charge Limit Enforcement:** Fixes ASUS EC & registry sync so hitting `100%` full-charge (`UnSetBatteryLimitFull`), startup initialization (`sliderBattery`), or one-off full charges never leave the EC stuck at `100%` instead of your configured limit (e.g. `80%` or `90%`).
+- **Visual Mode Persistence & Color Profile Fix:** Persists dismissal of the HDR/screen-off overlay (`force_visual`), flattens nested `.icm` extraction, recursively scans `.icm` profiles, and deduplicates install handlers so Visual Mode settings persist cleanly across launches.
 - **Continuous Battery Passthrough Tracking:** Computes `BatteryLimit` (`0x00120057`) in `5%` increments safely below current battery charge (`MarginPercent = 5`), stepping down automatically if battery charge slowly drifts downward until the ASUS `40%` firmware floor.
 - **Auto-Restore on Safe Power Sources (in `Auto` mode):** Automatically restores default limits (`80%`) when switched to **native USB-C PD** (bitwise `ChargerMode > 0 && (ChargerMode & 1) == 0`, matching EC flags such as `2` or `18` / `0x12`) or after sustained battery operation (`>= 6s`).
 - **Low-Battery Alert (`<= 20%`):** Fires a sound + warning balloon notification + crimson tray shield when battery reaches `<= 20%` away from native USB-C PD, advising the user to charge via the native USB-C port or original Power Jack brick.

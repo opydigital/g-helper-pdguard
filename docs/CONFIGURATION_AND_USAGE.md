@@ -37,10 +37,9 @@ Then link `scheme_2` in `%AppData%\GHelper\config.json` (see [`presets/ghelper-s
 
 | Action | Behavior |
 | :--- | :--- |
-| **Auto** | Default mode. Watches for startup/resume drop cycles (`30s` at `500ms`) and continuous `2`-in-`10s` cutouts. Enforces battery **passthrough**, steps platform wattage down (`40 → 35 → 25 → 20W`, CPU `20W`), disables **dGPU (`GPU Eco`)** with warning alert, tracks battery drift down to `40%`, and auto-restores (`80%`) on native USB-C PD or sustained battery (`>= 6s`). |
-| **Manual** | Immediately enters **passthrough** mode, applies Silent mode (`40W / 20W`), disables the **dGPU (`GPU Eco`)**, and locks passthrough without auto-restoring on disconnect. Ideal when intentionally gaming/working long sessions on the Barrel PD adapter. |
-| **Disable** | Stops PD Guard monitoring and notifications **without** raising `BatteryLimit` back to `80%`, preventing sudden fast-charge OCP trips while still plugged into a Barrel PD adapter. |
-| **Restore** | Restores `pd_default_limit` (`80%`) and returns `Manual` mode to `Auto`. Use only when connected to the **native USB-C PD** port, the **original `240W` charger**, or on battery. |
+| **Auto** | Default mode. Watches for startup/resume drop cycles (`30s` at `500ms`) and continuous `2`-in-`10s` cutouts. Enforces battery **passthrough**, applies **Silent** mode's standard configured power limits (stepping down `35 → 25 → 20W` only if cutouts continue), disables **dGPU (`GPU Eco`)** with warning alert, tracks battery drift down to `40%`, and auto-restores (`80%`) on native USB-C PD or sustained battery (`>= 6s`). |
+| **Manual** | Immediately enters **passthrough** mode, switches to **Silent** mode with Silent's standard power limits, disables the **dGPU (`GPU Eco`)**, and locks passthrough without auto-restoring on disconnect. Ideal when intentionally gaming/working long sessions on the Barrel PD adapter. |
+| **Disable** | Stops PD Guard monitoring and switches performance mode to **Balanced** while **preserving your current GPU state** (`Eco` or `Standard`), without abruptly raising `BatteryLimit` back to `80%` on a Barrel adapter. |
 
 ---
 
@@ -49,7 +48,7 @@ Then link `scheme_2` in `%AppData%\GHelper\config.json` (see [`presets/ghelper-s
 All PD Guard settings live alongside standard G-Helper settings in `%AppData%\GHelper\config.json` (created with defaults automatically):
 
 - `pd_guard_mode` (`1`): `0` = Disabled, `1` = Auto, `2` = Manual.
-- `pd_default_limit` (`80`): Target charge limit restored on exit (`40`–`100`).
+- `pd_default_limit` (`80`): Target charge limit restored on Auto exit (`40`–`90`).
 - `pd_min_limit` (`40`): ASUS hardware minimum charge limit (`40`–`80`).
 - `pd_margin_percent` (`5`): Buffer below battery SOC for safe `5%`-aligned passthrough.
 - `pd_flap_threshold` (`2`) / `pd_window_sec` (`10`) / `pd_debounce_ms` (`800`): Cutout trigger sensitivity.

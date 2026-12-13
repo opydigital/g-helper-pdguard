@@ -241,6 +241,9 @@ namespace GHelper
 
             buttonUpdates.Click += ButtonUpdates_Click;
 
+            if (AppConfig.IsChargeLimit6080()) sliderBattery.supportedValues = new() { 60, 65, 70, 75, 80, 100 };
+            sliderBattery.Value = Math.Clamp(AppConfig.Get("charge_limit", 80), 40, 100);
+
             sliderBattery.MouseUp += SliderBattery_MouseUp;
             sliderBattery.KeyUp += SliderBattery_KeyUp;
             sliderBattery.ValueChanged += SliderBattery_ValueChanged;
@@ -250,7 +253,6 @@ namespace GHelper
                 BatteryControl.SetBatteryChargeLimit(sliderBattery.Value);
                 PdAdapterGuard.OnUserBatterySliderChanged(sliderBattery.Value);
             };
-            if (AppConfig.IsChargeLimit6080()) sliderBattery.supportedValues = new() { 60, 65, 70, 75, 80, 100 };
 
             sensorTimer = new System.Timers.Timer(AppConfig.Get("sensor_timer", 1000));
             sensorTimer.Elapsed += OnTimedEvent;
@@ -305,12 +307,10 @@ namespace GHelper
             buttonPdAuto.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Auto);
             buttonPdManual.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Manual);
             buttonPdOff.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Off);
-            buttonPdRestore.Click += (_, _) => PdAdapterGuard.ForceRestore("Restored from panel");
 
             toolTip.SetToolTip(buttonPdAuto, "Monitors Power Jack cutouts (including startup/resume) and enables passthrough + GPU Eco automatically.");
             toolTip.SetToolTip(buttonPdManual, "Immediately locks battery passthrough, Silent mode, and disables the dedicated GPU.");
-            toolTip.SetToolTip(buttonPdOff, "Disables PD Guard monitoring without changing the current battery charge limit.");
-            toolTip.SetToolTip(buttonPdRestore, "Restores default battery limit (80%). Use only on native USB-C PD or the original charger.");
+            toolTip.SetToolTip(buttonPdOff, "Disables PD Guard monitoring and switches to Balanced mode while preserving the current GPU state.");
 
             VisualisePdGuard();
 
@@ -390,6 +390,7 @@ namespace GHelper
         {
             labelVisual.Visible = false;
             VisualControl.forceVisual = true;
+            AppConfig.Set("force_visual", 1);
         }
 
         public void InitVisual()
@@ -419,7 +420,7 @@ namespace GHelper
             // Color profiles exist
             if (gamuts.Count > 0)
             {
-                tableVisual.ColumnCount = 3;
+                tableVisual.ColumnCount = gamuts.Count > 1 ? 3 : 2;
                 buttonInstallColor.Visible = false;
             }
             else
@@ -431,6 +432,7 @@ namespace GHelper
 
                     buttonInstallColor.Text = Properties.Strings.DownloadColorProfiles;
                     buttonInstallColor.Visible = true;
+                    buttonInstallColor.Click -= ButtonInstallColorProfile_Click;
                     buttonInstallColor.Click += ButtonInstallColorProfile_Click;
 
                     panelGamma.Visible = true;
@@ -509,18 +511,28 @@ namespace GHelper
 
         private async void ButtonInstallColorProfile_Click(object? sender, EventArgs e)
         {
-            await ColorProfileHelper.InstallProfile();
-            InitVisual();
+            buttonInstallColor.Enabled = false;
+            try
+            {
+                await ColorProfileHelper.InstallProfile();
+                InitVisual();
+            }
+            finally
+            {
+                if (!IsDisposed) buttonInstallColor.Enabled = true;
+            }
         }
 
         private void ComboGamut_SelectedValueChanged(object? sender, EventArgs e)
         {
-            VisualControl.SetGamut((int)comboGamut.SelectedValue);
+            if (comboGamut.SelectedValue is null) return;
+            VisualControl.SetGamut(Convert.ToInt32(comboGamut.SelectedValue));
         }
 
         private void ComboVisual_SelectedValueChanged(object? sender, EventArgs e)
         {
-            VisualControl.SetVisual((SplendidCommand)comboVisual.SelectedValue, (int)comboColorTemp.SelectedValue);
+            if (comboVisual.SelectedValue is null || comboColorTemp.SelectedValue is null) return;
+            VisualControl.SetVisual((SplendidCommand)comboVisual.SelectedValue, Convert.ToInt32(comboColorTemp.SelectedValue));
             VisualiseDisabled();
         }
 
@@ -972,13 +984,6 @@ namespace GHelper
             menuPdGuardOff.Click += (_, _) => { PdAdapterGuard.SetMode(PdGuardMode.Off); };
             menuPdGuard.DropDownItems.Add(menuPdGuardOff);
 
-            menuPdGuard.DropDownItems.Add("-");
-
-            var menuPdRestore = new ToolStripMenuItem("Restore Default Limit");
-            menuPdRestore.Margin = padding;
-            menuPdRestore.Click += (_, _) => { PdAdapterGuard.ForceRestore("Restored from tray menu"); };
-            menuPdGuard.DropDownItems.Add(menuPdRestore);
-
             contextMenuStrip.Items.Add(menuPdGuard);
 
             contextMenuStrip.Items.Add("-");
@@ -1020,12 +1025,10 @@ namespace GHelper
             buttonPdAuto.BorderColor = colorEco;
             buttonPdManual.BorderColor = Color.FromArgb(245, 158, 11);
             buttonPdOff.BorderColor = colorGray;
-            buttonPdRestore.BorderColor = colorStandard;
 
             buttonPdAuto.Activated = (mode == PdGuardMode.Auto);
             buttonPdManual.Activated = (mode == PdGuardMode.Manual);
             buttonPdOff.Activated = (mode == PdGuardMode.Off);
-            buttonPdRestore.Activated = false;
 
             Color stateColor;
             if (PdAdapterGuard.IsLowBatteryAlert)
@@ -1666,7 +1669,7 @@ namespace GHelper
             if (advancedColor) labelVisual.Text = Properties.Strings.VisualModesHDR;
             if (!screenEnabled) labelVisual.Text = Properties.Strings.VisualModesScreen;
 
-            if (!screenEnabled || advancedColor)
+            if ((!screenEnabled || advancedColor) && !VisualControl.forceVisual)
             {
                 labelVisual.Location = tableVisual.Location;
                 labelVisual.Width = tableVisual.Width;

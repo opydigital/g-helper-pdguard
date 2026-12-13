@@ -60,7 +60,7 @@ namespace GHelper.Display
 
         public const int DefaultColorTemp = 50;
 
-        public static bool forceVisual = false;
+        public static bool forceVisual = AppConfig.Is("force_visual");
         public static bool skipGamut = false;
 
         static VisualControl()
@@ -109,7 +109,7 @@ namespace GHelper.Display
             try
             {
                 DirectoryInfo d = new DirectoryInfo(iccPath);
-                FileInfo[] icms = d.GetFiles("*.icm");
+                FileInfo[] icms = d.GetFiles("*.icm", SearchOption.AllDirectories);
                 if (icms.Length == 0) return _modes;
 
                 _modes.Add(isVivo ? SplendidGamut.VivoNative : SplendidGamut.Native, "Gamut: Native");

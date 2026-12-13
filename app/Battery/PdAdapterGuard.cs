@@ -54,7 +54,7 @@ namespace GHelper.Battery
             set => SetMode(value ? PdGuardMode.Auto : PdGuardMode.Off);
         }
 
-        public static int DefaultLimit => Math.Clamp(AppConfig.Get("pd_default_limit", 80), 40, 100);
+        public static int DefaultLimit => Math.Clamp(AppConfig.Get("pd_default_limit", 80), 40, 90);
         public static int MinLimit => Math.Clamp(AppConfig.Get("pd_min_limit", 40), 40, 80);
         public static int MarginPercent => Math.Clamp(AppConfig.Get("pd_margin_percent", 5), 1, 15);
         public static int LowBatteryAlertPercent => Math.Clamp(AppConfig.Get("pd_low_bat_pct", 20), 5, 50);
@@ -72,7 +72,12 @@ namespace GHelper.Battery
         public static bool IsLowBatteryAlert { get; private set; }
         public static bool IsBootProbeActive { get; private set; }
         public static int AppliedLimit { get; private set; } = 80;
-        public static int CurrentStepWatts { get; private set; } = DefaultStepWatts[0];
+        public static int CurrentStepWatts { get; private set; } = GetStepWatts(0);
+
+        private static int GetStepWatts(int stepIdx) =>
+            stepIdx <= 0
+                ? Math.Clamp(AppConfig.Get("limit_total_2", 40), 5, 150)
+                : DefaultStepWatts[Math.Clamp(stepIdx, 0, DefaultStepWatts.Length - 1)];
 
         public static void SetMode(PdGuardMode mode)
         {
@@ -85,15 +90,21 @@ namespace GHelper.Battery
 
                 if (mode == PdGuardMode.Off)
                 {
-                    // Stop monitoring/alerts safely WITHOUT forcing limit back to 80% on Barrel
+                    // Switch to Balanced mode while preserving the user's current GPU state
                     IsBootProbeActive = false;
                     IsProtected = false;
                     IsLowBatteryAlert = false;
+                    _disabledGpuByGuard = false;
+                    _floor40Warned = false;
+                    _stepIndex = 0;
+                    CurrentStepWatts = GetStepWatts(0);
                     _verifyPending = false;
                     _pendingBarrelCheck = false;
                     _disconnectSinceMs = 0;
                     _lastLowBatAlertMs = 0;
                     FlapTimesMs.Clear();
+                    if (Modes.GetCurrent() != AsusACPI.PerformanceBalanced)
+                        Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceBalanced);
                     RefreshUi();
                     SyncTimerInterval();
                     return;
@@ -131,7 +142,7 @@ namespace GHelper.Battery
             int cfgLim = AppConfig.Get("charge_limit", 80);
             AppliedLimit = (cfgLim >= 40 && cfgLim <= 100) ? cfgLim : DefaultLimit;
 
-            if (AppConfig.Get("pd_default_limit", -1) < 0 && cfgLim >= 60 && cfgLim <= 100)
+            if (AppConfig.Get("pd_default_limit", -1) < 0 && cfgLim >= 60 && cfgLim <= 90)
                 AppConfig.Set("pd_default_limit", cfgLim);
 
             var ps = SystemInformation.PowerStatus;
@@ -148,16 +159,11 @@ namespace GHelper.Battery
                 int limit = ComputePassthroughLimit(pct);
                 IsProtected = true;
                 AppliedLimit = limit;
-                CurrentStepWatts = DefaultStepWatts[0];
+                CurrentStepWatts = GetStepWatts(0);
                 BatteryControl.SetBatteryChargeLimit(limit);
                 if (Modes.GetCurrent() != AsusACPI.PerformanceSilent)
                     Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceSilent);
                 EnsureDgpuDisabled(forceDisable: true);
-                _ = Task.Run(async () =>
-                {
-                    await Task.Delay(500);
-                    ApplyStepWattsOnly(CurrentStepWatts);
-                });
                 CheckLowBatteryAlert();
             }
             else if (mode == PdGuardMode.Auto && StartupProbeSeconds > 0)
@@ -259,24 +265,10 @@ namespace GHelper.Battery
             SetMode(PdGuardMode.Manual);
         }
 
-        public static void ForceRestore(string reason = "Manual restore")
-        {
-            RunOnUi(() =>
-            {
-                if (Mode == PdGuardMode.Manual)
-                {
-                    AppConfig.Set("pd_guard_mode", (int)PdGuardMode.Auto);
-                    AppConfig.Set("pd_guard", 1);
-                }
-                RestoreDefaults(reason);
-                SyncTimerInterval();
-            });
-        }
-
         public static void OnUserBatterySliderChanged(int newLimit)
         {
             if (IsProtected) return;
-            if (newLimit >= 60 && newLimit <= 100)
+            if (newLimit >= 60 && newLimit <= 90)
             {
                 AppConfig.Set("pd_default_limit", newLimit);
             }
@@ -329,7 +321,7 @@ namespace GHelper.Battery
                 {
                     Logger.WriteLine("PD Guard: reapplying passthrough limit after external change.");
                     int limit = ComputePassthroughLimit(pct);
-                    ApplyChargeLimitAndStepWatts(limit, DefaultStepWatts[_stepIndex]);
+                    ApplyChargeLimitAndStepWatts(limit, GetStepWatts(_stepIndex));
                 }
             }
 
@@ -357,7 +349,7 @@ namespace GHelper.Battery
                         if (target < AppliedLimit)
                         {
                             _lastLimitAdjustMs = now;
-                            ApplyChargeLimitAndStepWatts(target, DefaultStepWatts[_stepIndex]);
+                            ApplyChargeLimitAndStepWatts(target, GetStepWatts(_stepIndex));
                             ShowAlert(
                                 warn: false,
                                 $"Passthrough limit lowered to {target}% (battery at {pct}%).");
@@ -366,7 +358,7 @@ namespace GHelper.Battery
                 }
             }
 
-            // Auto-restore only runs in Auto mode (Manual mode keeps passthrough + GPU Eco locked until changed/restored)
+            // Auto-restore only runs in Auto mode (Manual mode keeps passthrough + GPU Eco until disabled)
             if (mode == PdGuardMode.Auto)
             {
                 if (IsUsbCSource(src))
@@ -517,7 +509,7 @@ namespace GHelper.Battery
         private static void ActivateProtectionStep(int stepIdx, long now, PdGuardMode triggerMode)
         {
             _stepIndex = Math.Clamp(stepIdx, 0, DefaultStepWatts.Length - 1);
-            int platW = DefaultStepWatts[_stepIndex];
+            int platW = GetStepWatts(_stepIndex);
             int pct = GetBatteryPercent(SystemInformation.PowerStatus);
             int limit = ComputePassthroughLimit(pct);
 
@@ -538,14 +530,18 @@ namespace GHelper.Battery
                 Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceSilent);
             }
 
-            // Disable dGPU in BOTH Manual mode and Auto (on 5-cut cycle)
+            // Disable dGPU when cutouts/PD condition happen in Auto or Manual
             bool dgpuWasDisabled = EnsureDgpuDisabled(forceDisable: triggerMode == PdGuardMode.Manual);
 
-            _ = Task.Run(async () =>
+            // Step 0 uses Silent mode's standard configured power limits; only stepIdx > 0 overrides wattage downward
+            if (_stepIndex > 0)
             {
-                await Task.Delay(500);
-                ApplyStepWattsOnly(platW);
-            });
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(500);
+                    ApplyStepWattsOnly(platW);
+                });
+            }
 
             RefreshUi();
 
@@ -575,7 +571,7 @@ namespace GHelper.Battery
         {
             AppliedLimit = limit;
             BatteryControl.SetBatteryChargeLimit(limit);
-            ApplyStepWattsOnly(platW);
+            if (_stepIndex > 0) ApplyStepWattsOnly(platW);
             RefreshUi();
         }
 
