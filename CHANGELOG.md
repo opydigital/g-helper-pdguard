@@ -2,6 +2,11 @@
 
 All notable changes in **G-Helper PD Guard** (`opydigital/g-helper-pdguard`), forked from [`seerge/g-helper`](https://github.com/seerge/g-helper) (`upstream-base`).
 
+## [0.04a] — 2026-12-17
+
+### Changed
+- **User-Friendly Two-Line PD Guard OSD (`app/Helpers/ToastForm.cs`, `app/Battery/PdAdapterGuard.cs`):** Replaced long truncated single-line `ToastForm` banners with a compact rounded card (`RunPdToast`) featuring a color-coded vector shield+bolt icon (`Amber`/`Red`/`Green`/`Blue`), crisp two-line title + subtitle (`2.6s` for routine steps, `4.0s` + tray balloon/sound only for critical warnings), eliminating redundant Windows notifications on routine steps.
+
 ## [0.03a] — 2026-12-16
 
 ### Added

@@ -47,6 +47,7 @@ This fork preserves upstream G-Helper's fan/power/GPU/display/peripheral feature
   - 🚨 **Crimson Red:** Low battery warning (`<= 20%`)
   - Fully compatible with G-Helper's monochrome tray icon toggle.
 - **Display Refresh Rate Fix:** Runs `ScreenControl.AutoScreen()` when Barrel power settles in protected mode so automatic refresh-rate switching (`60Hz ↔ 165Hz`) recovers cleanly instead of staying stuck at `60Hz`.
+- **Compact Two-Line PD Guard OSD (`app/Helpers/ToastForm.cs`):** Renders a clean dark rounded card with a color-coded vector shield+bolt icon, concise title + subtitle (`2.6s` for routine adjustments, `4.0s` + tray balloon for critical warnings), and no truncated `...` banners or balloon spam.
 - **Native Elevation (`requireAdministrator`):** Embedded UAC manifest integrated with G-Helper's `RunLevel=Highest` scheduled startup tasks.
 
 ---

@@ -1,5 +1,7 @@
-﻿using System.Diagnostics;
+﻿using GHelper.UI;
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 
 namespace GHelper.Helpers
 {
@@ -61,6 +63,11 @@ namespace GHelper.Helpers
         protected static string toastText = "Balanced";
         protected static ToastIcon? toastIcon = null;
 
+        protected static bool pdCardMode = false;
+        protected static string pdTitle = "";
+        protected static string pdSubtitle = "";
+        protected static Color pdAccent = Color.FromArgb(245, 158, 11);
+
         protected static System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
 
         public ToastForm()
@@ -79,9 +86,55 @@ namespace GHelper.Helpers
             Alignment = StringAlignment.Center
         };
 
+        private static readonly SolidBrush _pdBgBrush = new SolidBrush(Color.FromArgb(228, 20, 22, 27));
+        private static readonly Font _pdTitleFont = new Font("Segoe UI", 20f, FontStyle.Bold, GraphicsUnit.Pixel);
+        private static readonly Font _pdSubtitleFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
+        private static readonly SolidBrush _pdSubtitleBrush = new SolidBrush(Color.FromArgb(205, 212, 222));
+        private static readonly StringFormat _pdLeftFormat = new StringFormat
+        {
+            Alignment = StringAlignment.Near,
+            LineAlignment = StringAlignment.Center,
+            Trimming = StringTrimming.EllipsisCharacter,
+            FormatFlags = StringFormatFlags.NoWrap
+        };
+
         protected override void PerformPaint(PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            if (pdCardMode)
+            {
+                e.Graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+
+                Rectangle bgRect = new Rectangle(1, 1, Bound.Width - 2, Bound.Height - 2);
+                e.Graphics.FillRoundedRectangle(_pdBgBrush, bgRect, 14);
+
+                using (GraphicsPath borderPath = Drawing.RoundedRect(bgRect, 14))
+                using (Pen borderPen = new Pen(Color.FromArgb(165, pdAccent), 1.5f))
+                {
+                    e.Graphics.DrawPath(borderPen, borderPath);
+                }
+
+                using (Bitmap shield = ShieldIconFactory.CreateShieldBitmap(pdAccent, Color.FromArgb(24, 27, 33), Color.White, 46))
+                {
+                    e.Graphics.DrawImage(shield, 18, (Bound.Height - 46) / 2, 46, 46);
+                }
+
+                if (string.IsNullOrWhiteSpace(pdSubtitle))
+                {
+                    e.Graphics.DrawString(pdTitle, _pdTitleFont, _toastTextBrush,
+                        new RectangleF(78, 12, Bound.Width - 96, Bound.Height - 24), _pdLeftFormat);
+                }
+                else
+                {
+                    e.Graphics.DrawString(pdTitle, _pdTitleFont, _toastTextBrush,
+                        new RectangleF(78, 16, Bound.Width - 96, 28), _pdLeftFormat);
+                    e.Graphics.DrawString(pdSubtitle, _pdSubtitleFont, _pdSubtitleBrush,
+                        new RectangleF(78, 46, Bound.Width - 96, 22), _pdLeftFormat);
+                }
+                return;
+            }
+
             e.Graphics.FillRoundedRectangle(_toastBrush, Bound, 10);
 
             using Bitmap? icon = toastIcon switch
@@ -131,7 +184,9 @@ namespace GHelper.Helpers
             {
                 //Hide();
                 timer.Stop();
+                timer.Interval = 2000;
 
+                pdCardMode = false;
                 toastText = text;
                 toastIcon = icon;
 
@@ -158,6 +213,57 @@ namespace GHelper.Helpers
 
             });
 
+        }
+
+        public void RunPdToast(string title, string subtitle, Color accent, int durationMs = 2600)
+        {
+            if (AppConfig.Is("disable_osd")) return;
+
+            Program.settingsForm.Invoke(delegate
+            {
+                timer.Stop();
+
+                pdCardMode = true;
+                pdTitle = title;
+                pdSubtitle = subtitle;
+                pdAccent = accent;
+
+                nint dpiContext = User32.SetThreadDpiAwarenessContext(User32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+                try
+                {
+                    Screen screen1 = Screen.FromHandle(Handle);
+
+                    int textW = 200;
+                    using (var bmp = new Bitmap(1, 1))
+                    using (var g = Graphics.FromImage(bmp))
+                    {
+                        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                        float titleW = g.MeasureString(pdTitle, _pdTitleFont).Width;
+                        float subW = string.IsNullOrWhiteSpace(pdSubtitle) ? 0f : g.MeasureString(pdSubtitle, _pdSubtitleFont).Width;
+                        textW = (int)Math.Ceiling(Math.Max(titleW, subW));
+                    }
+
+                    int maxW = Math.Max(300, Math.Min(560, screen1.WorkingArea.Width - 40));
+                    Width = Math.Clamp(78 + textW + 24, 300, maxW);
+                    Height = 84;
+                    X = screen1.WorkingArea.Left + (screen1.WorkingArea.Width - Width) / 2;
+                    Y = screen1.WorkingArea.Bottom - 120 - Height;
+
+                    timer.Interval = Math.Clamp(durationMs, 1500, 6000);
+                    Show();
+                    timer.Start();
+                }
+                finally
+                {
+                    User32.SetThreadDpiAwarenessContext(dpiContext);
+                }
+
+                string announce = string.IsNullOrWhiteSpace(pdSubtitle) ? pdTitle : $"{pdTitle} — {pdSubtitle}";
+                Program.settingsForm.AccessibilityObject.RaiseAutomationNotification(
+                    System.Windows.Forms.Automation.AutomationNotificationKind.ActionCompleted,
+                    System.Windows.Forms.Automation.AutomationNotificationProcessing.MostRecent,
+                    announce);
+            });
         }
 
         private void timer_Tick(object? sender, EventArgs e)

@@ -16,6 +16,11 @@ namespace GHelper.Battery
         private static readonly int[] DefaultStepWatts = [40, 35, 30, 25, 20, 15, 10, 8, 5];
         private static readonly List<long> FlapTimesMs = new();
 
+        private static readonly Color AccentAmber = Color.FromArgb(245, 158, 11);
+        private static readonly Color AccentRed = Color.FromArgb(220, 38, 38);
+        private static readonly Color AccentGreen = Color.FromArgb(34, 197, 94);
+        private static readonly Color AccentBlue = Color.FromArgb(59, 130, 246);
+
         private static System.Windows.Forms.Timer? _pollTimer;
 
         private static bool _initialized;
@@ -86,6 +91,9 @@ namespace GHelper.Battery
         {
             ShowAlert(
                 warn: true,
+                "100% Charge Blocked",
+                "PD Guard active on Power Jack",
+                AccentRed,
                 "100% charge blocked while PD Guard passthrough is active on Power Jack. Connect native USB-C or original charger.");
         }
 
@@ -131,6 +139,13 @@ namespace GHelper.Battery
                         });
                     RefreshUi();
                     SyncTimerInterval();
+                    if (prev != PdGuardMode.Off)
+                        ShowAlert(
+                            warn: false,
+                            "PD Guard Disabled",
+                            "Balanced mode · GPU state preserved",
+                            AccentBlue,
+                            "PD Guard disabled; Balanced mode active with GPU state preserved.");
                     return;
                 }
 
@@ -156,6 +171,13 @@ namespace GHelper.Battery
                 CheckLowBatteryAlert();
                 RefreshUi();
                 SyncTimerInterval();
+                if (prev == PdGuardMode.Off)
+                    ShowAlert(
+                        warn: false,
+                        "PD Guard Auto",
+                        "Monitoring Power Jack",
+                        AccentGreen,
+                        "PD Guard Auto enabled; monitoring Power Jack cutouts.");
             });
         }
 
@@ -352,6 +374,9 @@ namespace GHelper.Battery
                         _floor40Warned = true;
                         ShowAlert(
                             warn: true,
+                            $"Battery Floor ({pct}%)",
+                            "Use native USB-C or original charger",
+                            AccentRed,
                             $"Battery at {pct}% (ASUS {MinLimit}% firmware floor). Charge via native USB-C or original Power Jack adapter.");
                     }
                 }
@@ -369,6 +394,9 @@ namespace GHelper.Battery
                             ApplyChargeLimitAndStepWatts(target, CurrentStepWatts);
                             ShowAlert(
                                 warn: false,
+                                $"Passthrough · {target}%",
+                                $"Battery at {pct}%",
+                                AccentAmber,
                                 $"Passthrough limit lowered to {target}% (battery at {pct}%).");
                         }
                     }
@@ -506,6 +534,9 @@ namespace GHelper.Battery
                         _lastMinWattsWarnMs = now;
                         ShowAlert(
                             warn: true,
+                            $"PD Guard · Min ({CurrentStepWatts}W)",
+                            "Use native USB-C or stronger charger",
+                            AccentRed,
                             $"PD Guard at minimum APU power ({CurrentStepWatts}W) and cutouts persist! Use native USB-C PD or a stronger charger.");
                     }
                     return;
@@ -590,6 +621,11 @@ namespace GHelper.Battery
             {
                 ShowAlert(
                     warn: dgpuWasDisabled,
+                    dgpuWasDisabled ? "Dedicated GPU Disabled" : $"PD Guard Manual · {platW}W",
+                    dgpuWasDisabled
+                        ? $"Manual PD Guard · {platW}W · Passthrough {limit}%"
+                        : $"Passthrough {limit}% · GPU Eco",
+                    dgpuWasDisabled ? AccentRed : AccentAmber,
                     dgpuWasDisabled
                         ? $"Manual PD Guard: Dedicated GPU disabled (Eco) and passthrough set to {limit}% ({platW}W)."
                         : $"Manual PD Guard: GPU Eco active and passthrough set to {limit}% ({platW}W).");
@@ -598,12 +634,18 @@ namespace GHelper.Battery
             {
                 ShowAlert(
                     warn: true,
+                    "Dedicated GPU Disabled",
+                    $"PD Guard · {platW}W · Passthrough {limit}%",
+                    AccentRed,
                     $"Dedicated GPU disabled (Eco mode) due to USB-C PD charger cutout. Passthrough set to {limit}% ({platW}W).");
             }
             else
             {
                 ShowAlert(
                     warn: false,
+                    $"PD Guard · {platW}W",
+                    $"Passthrough {limit}% · GPU Eco",
+                    AccentAmber,
                     $"PD Guard activated (step {_stepIndex + 1}/{DefaultStepWatts.Length}): {platW}W, battery limit {limit}% (passthrough).");
             }
         }
@@ -666,7 +708,12 @@ namespace GHelper.Battery
 
             Logger.WriteLine($"PD Guard restored ({reason}): BatteryLimit={defLimit}%, RestoreGPU={reEnableGpu}.");
             RefreshUi();
-            ShowAlert(warn: false, $"{reason}: default {defLimit}% battery limit restored.");
+            ShowAlert(
+                warn: false,
+                "PD Guard Restored",
+                $"Default {defLimit}% charge limit active",
+                AccentGreen,
+                $"{reason}: default {defLimit}% battery limit restored.");
         }
 
         private static void CheckLowBatteryAlert(long now = 0)
@@ -703,6 +750,9 @@ namespace GHelper.Battery
 
                     ShowAlert(
                         warn: true,
+                        $"Low Battery ({pct}%)",
+                        "Charge via native USB-C or original brick",
+                        AccentRed,
                         $"Battery at {pct}%! Charge via the native USB-C port or connect the original Power Jack adapter.");
                 }
             }
@@ -773,32 +823,31 @@ namespace GHelper.Battery
             });
         }
 
-        private static void ShowAlert(bool warn, string message)
+        private static void ShowAlert(bool warn, string osdTitle, string osdSubtitle, Color accent, string logMessage)
         {
-            Logger.WriteLine((warn ? "PD Guard WARN: " : "PD Guard INFO: ") + message);
+            Logger.WriteLine((warn ? "PD Guard WARN: " : "PD Guard INFO: ") + logMessage);
 
             RunOnUi(() =>
             {
                 if (warn)
                 {
                     try { SystemSounds.Exclamation.Play(); } catch { }
-                }
 
-                if (Program.trayIcon is not null)
-                {
-                    Program.trayIcon.ShowBalloonTip(
-                        warn ? 8000 : 4000,
-                        "G-Helper PD Guard",
-                        message,
-                        warn ? ToolTipIcon.Warning : ToolTipIcon.Info);
+                    if (Program.trayIcon is not null)
+                    {
+                        Program.trayIcon.ShowBalloonTip(
+                            6000,
+                            osdTitle,
+                            osdSubtitle,
+                            ToolTipIcon.Warning);
+                    }
                 }
 
                 try
                 {
                     if (Program.settingsForm is not null && Program.settingsForm.IsHandleCreated)
                     {
-                        string shortMsg = message.Length > 48 ? message[..45] + "..." : message;
-                        Program.toast?.RunToast(shortMsg, warn ? ToastIcon.Battery : ToastIcon.Charger);
+                        Program.toast?.RunPdToast(osdTitle, osdSubtitle, accent, warn ? 4000 : 2600);
                     }
                 }
                 catch { }

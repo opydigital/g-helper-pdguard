@@ -41,6 +41,8 @@ Then link `scheme_2` in `%AppData%\GHelper\config.json` (see [`presets/ghelper-s
 | **Manual** | Immediately enters **decimal-10% passthrough**, switches to **Silent**, applies the same **PawnIO AMD SMU anti-spike limits** and adaptive wattage step-down (`40 → 5W`), disables the **dGPU (`GPU Eco`)**, and locks protection without auto-restoring on transient disconnects. Ideal when working or gaming on weak USB-C PD Barrel adapters. |
 | **Disable** | Stops PD Guard monitoring, clears PawnIO SMU caps, and switches performance mode to **Balanced** while **preserving your current GPU state** (`Eco` or `Standard`), without abruptly raising `BatteryLimit` back to `80%` on a Barrel adapter. |
 
+All PD Guard events surface via a compact **two-line OSD card** with a state-colored shield icon (`2.6s` quiet OSD for routine power/passthrough updates; `4.0s` OSD + Windows warning balloon/sound for critical alerts like `<= 20%` battery or dGPU shutdown; disabled if `disable_osd = 1`).
+
 ### One-Time `100%` Charge Button
 
 Clicking **`100%`** temporarily raises the charge target (`ChargingRate` registry + `BatteryLimit = 100`) and monitors completion every `5s` in the background even when the G-Helper window is closed. After a `15s` grace period, once Windows reports `100%` with `!Charging` sustained for `~10s`, it automatically restores your configured `charge_limit`. While `PD Guard` passthrough is active on Barrel, clicking `100%` is safely blocked with an alert to prevent immediate PD overcurrent trips.
