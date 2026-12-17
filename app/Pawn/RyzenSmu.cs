@@ -431,6 +431,70 @@ namespace PawnIO
             }
         }
 
+        public SmuStatus SetVrmCurrent(int milliamps)
+        {
+            uint ma = (uint)Math.Max(1000, milliamps);
+            return Family switch
+            {
+                CpuFamily.Raven => SendMp1(0x20, ma),
+                CpuFamily.Renoir or CpuFamily.Mobile
+                or CpuFamily.StrixPoint or CpuFamily.StrixHalo => SendMp1(0x1A, ma),
+                _ => SmuStatus.Failed,
+            };
+        }
+
+        public SmuStatus SetVrmSocCurrent(int milliamps)
+        {
+            uint ma = (uint)Math.Max(1000, milliamps);
+            return Family switch
+            {
+                CpuFamily.Raven => SendMp1(0x21, ma),
+                CpuFamily.Renoir or CpuFamily.Mobile
+                or CpuFamily.StrixPoint or CpuFamily.StrixHalo => SendMp1(0x1B, ma),
+                _ => SmuStatus.Failed,
+            };
+        }
+
+        public SmuStatus SetVrmMaxCurrent(int milliamps)
+        {
+            uint ma = (uint)Math.Max(1000, milliamps);
+            return Family switch
+            {
+                CpuFamily.Raven => SendMp1(0x22, ma),
+                CpuFamily.Renoir or CpuFamily.Mobile
+                or CpuFamily.StrixPoint or CpuFamily.StrixHalo => SendMp1(0x1C, ma),
+                _ => SmuStatus.Failed,
+            };
+        }
+
+        public SmuStatus SetVrmSocMaxCurrent(int milliamps)
+        {
+            uint ma = (uint)Math.Max(1000, milliamps);
+            return Family switch
+            {
+                CpuFamily.Raven => SendMp1(0x23, ma),
+                CpuFamily.Renoir or CpuFamily.Mobile
+                or CpuFamily.StrixPoint or CpuFamily.StrixHalo => SendMp1(0x1D, ma),
+                _ => SmuStatus.Failed,
+            };
+        }
+
+        public SmuStatus SetPowerSaving() => Family switch
+        {
+            CpuFamily.Raven => SendMp1(0x19, 0),
+            CpuFamily.Renoir or CpuFamily.Mobile
+            or CpuFamily.StrixPoint or CpuFamily.StrixHalo => SendMp1(0x12, 0),
+            _ => SmuStatus.Failed,
+        };
+
+        public SmuStatus SetMaxPerformance() => Family switch
+        {
+            CpuFamily.Raven => SendMp1(0x18, 0),
+            CpuFamily.Renoir or CpuFamily.Mobile
+            or CpuFamily.StrixPoint or CpuFamily.StrixHalo => SendMp1(0x11, 0),
+            _ => SmuStatus.Failed,
+        };
+
         private bool ReadReg(uint addr, out uint value)
         {
             value = 0;

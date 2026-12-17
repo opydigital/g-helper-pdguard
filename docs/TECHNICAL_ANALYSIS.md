@@ -62,6 +62,19 @@ With **`68 W`** allocated to the RX 7700S on Barrel, any heavy 3D scene yields `
 | :--- | :--- |
 | CPU Turbo Boost = *Efficient Enabled* (`4`), `45 W` platform | Failed — `9` cutouts in `12 s` from transient Boost current spikes |
 | **`Boost = OFF` (`0`), `40 W` platform / `20 W` CPU, Windows Plan `Eco (Adapter)`** (`Graphics = Max Perf`, `AMD Power Slider = Better Perf`) | **Passed — `0` cutouts (`WMI event 87 = 0`) over `37+` min continuous + combined CPU/iGPU load (`28.4 W` RAPL PKG)** |
+| **ACDSee Ultimate 2026 launch at `40 W` EC PPT only (no SMU current caps)** | Cutouts triggered step-down `40 W → 35 W → 30 W`, stabilizing at **`30 W`** (`0` cutouts afterward) |
+| **ACDSee Ultimate 2026 launch in `Manual` at `40 W` + PawnIO SMU anti-spike caps** (`VRM TDC=34A`, `EDC=44A`, `SoC TDC=16A`, `EDC=22A`, `PowerSaving=OK`) | **Passed at `40 W` — `0` cutouts over `31+ s` heavy startup (`54.53 s` CPU time), `DischargeRate = 0`** |
+
+### Verified Rembrandt Mobile (`SMU v1093.63.0`) MP1 Anti-Spike Opcodes
+
+| Helper (`RyzenSmuService`) | MP1 Opcode | Unit | Live `FA617NT` Status (`40 W`) |
+| :--- | :---: | :---: | :--- |
+| `SetAllLimits` (`STAPM`/`FAST`/`SLOW`) | `0x14` / `0x15` / `0x16` | `mW` | `STAPM=OK, FAST=OK, SLOW=OK` |
+| `SetVrmCurrent` (VDD TDC) | `0x1A` | `mA` | `34000mA (OK)` |
+| `SetVrmSocCurrent` (SoC TDC) | `0x1B` | `mA` | `16000mA (OK)` |
+| `SetVrmMaxCurrent` (VDD EDC) | `0x1C` | `mA` | `44000mA (OK)` |
+| `SetVrmSocMaxCurrent` (SoC EDC) | `0x1D` | `mA` | `22000mA (OK)` |
+| `SetPowerSaving` / `SetMaxPerformance` | `0x12` / `0x11` | flag `0` | `PowerSaving=OK` |
 
 ---
 
@@ -69,10 +82,12 @@ With **`68 W`** allocated to the RX 7700S on Barrel, any heavy 3D scene yields `
 
 | Component | File | Responsibility |
 | :--- | :--- | :--- |
-| **PD Guard Engine** | [`app/Battery/PdAdapterGuard.cs`](../app/Battery/PdAdapterGuard.cs) | Tracks `Offline ↔ Online` cutouts (`2` in `10s`, `800ms` debounce), `30s` startup/resume probe, `Auto`/`Manual`/`Off` state machine, continuous passthrough step-down, `dGPU` Eco cutoff, `<= 20%` alerts, and `Auto` restore |
+| **PD Guard Engine** | [`app/Battery/PdAdapterGuard.cs`](../app/Battery/PdAdapterGuard.cs) | Tracks `Offline ↔ Online` cutouts (`2` in `10s`, `800ms` debounce), `30s` startup/resume probe, unified `Auto`/`Manual`/`Off` state machine, decimal-10% passthrough (`100%→90%`, `91–99%→80%`), adaptive step-down (`40→5W`), `dGPU` Eco cutoff, `<= 20%` alerts, and `Auto` restore |
+| **PawnIO SMU Extension** | [`app/Pawn/RyzenSmu.cs`](../app/Pawn/RyzenSmu.cs) | Exposes MP1 VRM/SoC `TDC`/`EDC` current-limit and `PowerSaving`/`MaxPerformance` mailbox commands via `PawnIO` |
+| **Power Coordination** | [`app/Mode/ModeControl.cs`](../app/Mode/ModeControl.cs) | Applies EC PPTs + PawnIO SMU power/current caps atomically (`ApplyPdGuardLimits`), prevents `AutoPower()`/`SetRyzenPower()` overwrites while protected, and restores defaults cleanly (`ClearPdGuardSmu`) |
 | **Dynamic Tray Icon** | [`app/UI/ShieldIconFactory.cs`](../app/UI/ShieldIconFactory.cs) | Renders anti-aliased `32×32` ARGB shield + lightning bolt `Icon` and UI title glyph with proper GDI handle cleanup (`DestroyIcon`) |
 | **Startup & Power Settling** | [`app/Program.cs`](../app/Program.cs) | Initializes `PdAdapterGuard` after `settingsForm.Handle` creation; preserves passthrough in `OnPowerSettled` while calling `ScreenControl.AutoScreen()` to restore `165Hz` refresh rate |
-| **Battery Coordination** | [`app/Battery/BatteryControl.cs`](../app/Battery/BatteryControl.cs) | Prevents `AutoBattery()` from overwriting passthrough limits while protected; re-applies `BatteryLimit` on `UnSetBatteryLimitFull()` and syncs `ChargingRate` |
+| **Battery & `100%` Charge** | [`app/Battery/BatteryControl.cs`](../app/Battery/BatteryControl.cs), [`app/HardwareControl.cs`](../app/HardwareControl.cs) | Protects PD passthrough limits, syncs `ChargingRate` registry, blocks `100%` charge while protected on Barrel, and monitors `100%` completion in background (`15s` grace + `!Charging`) |
 | **Visual Mode Persistence** | [`app/Display/VisualControl.cs`](../app/Display/VisualControl.cs), [`app/Display/ColorProfileHelper.cs`](../app/Display/ColorProfileHelper.cs) | Persists `force_visual` overlay dismissal, scans `.icm` profiles recursively, and flattens nested archive extraction |
-| **Minimalist UI & Menu** | [`app/Settings.Designer.cs`](../app/Settings.Designer.cs), [`app/Settings.cs`](../app/Settings.cs) | Removes Donate and Restore buttons, adds 3-button `PD Guard` panel (`Auto` / `Manual` / `Disable`) and tray submenu, switches to Balanced preserving GPU state on Disable, sets `G-Helper PD Guard` title |
+| **Minimalist UI & Menu** | [`app/Settings.Designer.cs`](../app/Settings.Designer.cs), [`app/Settings.cs`](../app/Settings.cs) | Removes Donate and Restore buttons, adds 3-button `PD Guard` panel (`Auto` / `Manual` / `Disable`) and tray submenu, shows `100% (1x -> limit%)` feedback, switches to Balanced preserving GPU state on Disable, sets `G-Helper PD Guard` title |
 | **Fork Isolation & Admin** | [`app/app.manifest`](../app/app.manifest), [`app/AutoUpdate/AutoUpdateControl.cs`](../app/AutoUpdate/AutoUpdateControl.cs) | Requests `requireAdministrator` and suppresses upstream `seerge/g-helper` update prompts by default |

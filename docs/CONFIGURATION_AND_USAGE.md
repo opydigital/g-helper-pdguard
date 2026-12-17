@@ -37,9 +37,13 @@ Then link `scheme_2` in `%AppData%\GHelper\config.json` (see [`presets/ghelper-s
 
 | Action | Behavior |
 | :--- | :--- |
-| **Auto** | Default mode. Watches for startup/resume drop cycles (`30s` at `500ms`) and continuous `2`-in-`10s` cutouts. Enforces battery **passthrough**, applies **Silent** mode's standard configured power limits (stepping down `35 → 25 → 20W` only if cutouts continue), disables **dGPU (`GPU Eco`)** with warning alert, tracks battery drift down to `40%`, and auto-restores (`80%`) on native USB-C PD or sustained battery (`>= 6s`). |
-| **Manual** | Immediately enters **passthrough** mode, switches to **Silent** mode with Silent's standard power limits, disables the **dGPU (`GPU Eco`)**, and locks passthrough without auto-restoring on disconnect. Ideal when intentionally gaming/working long sessions on the Barrel PD adapter. |
-| **Disable** | Stops PD Guard monitoring and switches performance mode to **Balanced** while **preserving your current GPU state** (`Eco` or `Standard`), without abruptly raising `BatteryLimit` back to `80%` on a Barrel adapter. |
+| **Auto** | Default mode. Watches for startup/resume drop cycles (`30s` at `500ms`) and continuous `2`-in-`10s` cutouts. Enforces **decimal-10%** battery passthrough (`100%→90%`, `91–99%→80%`, down to `40%`), switches to **Silent**, applies **PawnIO AMD SMU anti-spike current limits** (`STAPM`/`FAST`/`SLOW`, `VRM/SoC TDC/EDC`, `PowerSaving`), steps wattage down dynamically (`40 → 35 → 30 → 25 → 20 → 15 → 10 → 8 → 5W`) only if cutouts persist, disables **dGPU (`GPU Eco`)**, and auto-restores (`80%`) on native USB-C PD or sustained battery (`>= 6s`). |
+| **Manual** | Immediately enters **decimal-10% passthrough**, switches to **Silent**, applies the same **PawnIO AMD SMU anti-spike limits** and adaptive wattage step-down (`40 → 5W`), disables the **dGPU (`GPU Eco`)**, and locks protection without auto-restoring on transient disconnects. Ideal when working or gaming on weak USB-C PD Barrel adapters. |
+| **Disable** | Stops PD Guard monitoring, clears PawnIO SMU caps, and switches performance mode to **Balanced** while **preserving your current GPU state** (`Eco` or `Standard`), without abruptly raising `BatteryLimit` back to `80%` on a Barrel adapter. |
+
+### One-Time `100%` Charge Button
+
+Clicking **`100%`** temporarily raises the charge target (`ChargingRate` registry + `BatteryLimit = 100`) and monitors completion every `5s` in the background even when the G-Helper window is closed. After a `15s` grace period, once Windows reports `100%` with `!Charging` sustained for `~10s`, it automatically restores your configured `charge_limit`. While `PD Guard` passthrough is active on Barrel, clicking `100%` is safely blocked with an alert to prevent immediate PD overcurrent trips.
 
 ---
 
@@ -57,6 +61,8 @@ All PD Guard settings live alongside standard G-Helper settings in `%AppData%\GH
 - `pd_low_bat_pct` (`20`) / `pd_low_bat_repeat_min` (`5`): Warning threshold and repeat timer when not on native USB-C PD.
 - `pd_disable_dgpu` (`1`) / `pd_restore_gpu` (`0`): Controls automatic `GPU Eco` deactivation and whether to re-enable dGPU automatically on restore.
 - `pd_cpu_limit_watts` (`20`): CPU PPT cap preserving headroom for the iGPU.
+- `pd_min_watts` (`5`): Minimum APU/platform wattage floor during adaptive step-down (`5`–`40`).
+- `pd_step_cooldown_ms` (`4000`): Minimum interval (`ms`) between consecutive wattage step-downs.
 - `allow_upstream_updates` (`0`): Set `1` only if you want update checks against upstream `seerge/g-helper`.
 
 ---

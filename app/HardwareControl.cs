@@ -398,7 +398,7 @@ public static class HardwareControl
         if (fullCapacity > 0 && chargeCapacity > 0)
         {
             batteryCapacity = Math.Min(100, (decimal)chargeCapacity / (decimal)fullCapacity * 100);
-            if (batteryCapacity > 99 && BatteryControl.chargeFull) BatteryControl.UnSetBatteryLimitFull();
+            if (BatteryControl.chargeFull) BatteryControl.CheckFullChargeComplete(batteryCapacity);
             batteryCharge = chargeWatt
                 ? Math.Round((decimal)chargeCapacity / 1000, 1) + "Wh"
                 : Math.Round(batteryCapacity, 1) + "%";

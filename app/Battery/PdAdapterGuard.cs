@@ -13,7 +13,7 @@ namespace GHelper.Battery
 
     public static class PdAdapterGuard
     {
-        private static readonly int[] DefaultStepWatts = [40, 35, 25, 20];
+        private static readonly int[] DefaultStepWatts = [40, 35, 30, 25, 20, 15, 10, 8, 5];
         private static readonly List<long> FlapTimesMs = new();
 
         private static System.Windows.Forms.Timer? _pollTimer;
@@ -27,6 +27,7 @@ namespace GHelper.Battery
         private static long _barrelCheckAtMs;
         private static long _verifyAtMs;
         private static long _lastLowBatAlertMs;
+        private static long _lastMinWattsWarnMs;
 
         private static bool _sawBarrelInProbe;
         private static bool _sawOfflineInProbe;
@@ -67,17 +68,31 @@ namespace GHelper.Battery
         public static bool DisableDgpuOnCut => AppConfig.Get("pd_disable_dgpu", 1) != 0;
         public static bool RestoreGpuOnExit => AppConfig.Get("pd_restore_gpu", 0) != 0;
         public static int CpuLimitWatts => Math.Clamp(AppConfig.Get("pd_cpu_limit_watts", 20), 5, 80);
+        public static int MinPowerWatts => Math.Clamp(AppConfig.Get("pd_min_watts", AsusACPI.MinTotal), AsusACPI.MinTotal, 40);
+        public static int StepCooldownMs => Math.Clamp(AppConfig.Get("pd_step_cooldown_ms", 4000), 1500, 30000);
 
         public static bool IsProtected { get; private set; }
+        public static bool IsPowerCapped => IsProtected;
+        public static int ActivePowerCapWatts => CurrentStepWatts;
+        public static int ActiveCpuCapWatts => Math.Min(CpuLimitWatts, CurrentStepWatts);
         public static bool IsLowBatteryAlert { get; private set; }
         public static bool IsBootProbeActive { get; private set; }
         public static int AppliedLimit { get; private set; } = 80;
         public static int CurrentStepWatts { get; private set; } = GetStepWatts(0);
 
+        public static bool IsOnBarrel() => IsBarrelSource(ReadChargerSource());
+
+        public static void NotifyFullChargeBlocked()
+        {
+            ShowAlert(
+                warn: true,
+                "100% charge blocked while PD Guard passthrough is active on Power Jack. Connect native USB-C or original charger.");
+        }
+
         private static int GetStepWatts(int stepIdx) =>
             stepIdx <= 0
-                ? Math.Clamp(AppConfig.Get("limit_total_2", 40), 5, 150)
-                : DefaultStepWatts[Math.Clamp(stepIdx, 0, DefaultStepWatts.Length - 1)];
+                ? Math.Clamp(AppConfig.Get("limit_total_2", 40), AsusACPI.MinTotal, 150)
+                : Math.Max(MinPowerWatts, DefaultStepWatts[Math.Clamp(stepIdx, 0, DefaultStepWatts.Length - 1)]);
 
         public static void SetMode(PdGuardMode mode)
         {
@@ -90,6 +105,7 @@ namespace GHelper.Battery
 
                 if (mode == PdGuardMode.Off)
                 {
+                    bool wasProtected = IsProtected;
                     // Switch to Balanced mode while preserving the user's current GPU state
                     IsBootProbeActive = false;
                     IsProtected = false;
@@ -102,9 +118,17 @@ namespace GHelper.Battery
                     _pendingBarrelCheck = false;
                     _disconnectSinceMs = 0;
                     _lastLowBatAlertMs = 0;
+                    _lastMinWattsWarnMs = 0;
                     FlapTimesMs.Clear();
                     if (Modes.GetCurrent() != AsusACPI.PerformanceBalanced)
                         Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceBalanced);
+                    if (wasProtected)
+                        _ = Task.Run(() =>
+                        {
+                            Program.modeControl.WaitForApply();
+                            Program.modeControl.ClearPdGuardSmu();
+                            Program.modeControl.AutoPower();
+                        });
                     RefreshUi();
                     SyncTimerInterval();
                     return;
@@ -113,6 +137,7 @@ namespace GHelper.Battery
                 if (mode == PdGuardMode.Manual)
                 {
                     IsBootProbeActive = false;
+                    _lastMinWattsWarnMs = 0;
                     ActivateProtectionStep(0, Environment.TickCount64, PdGuardMode.Manual);
                     CheckLowBatteryAlert();
                     SyncTimerInterval();
@@ -155,15 +180,7 @@ namespace GHelper.Battery
             PdGuardMode mode = Mode;
             if (mode == PdGuardMode.Manual)
             {
-                int pct = GetBatteryPercent(ps);
-                int limit = ComputePassthroughLimit(pct);
-                IsProtected = true;
-                AppliedLimit = limit;
-                CurrentStepWatts = GetStepWatts(0);
-                BatteryControl.SetBatteryChargeLimit(limit);
-                if (Modes.GetCurrent() != AsusACPI.PerformanceSilent)
-                    Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceSilent);
-                EnsureDgpuDisabled(forceDisable: true);
+                ActivateProtectionStep(0, Environment.TickCount64, PdGuardMode.Manual, silentAlert: true);
                 CheckLowBatteryAlert();
             }
             else if (mode == PdGuardMode.Auto && StartupProbeSeconds > 0)
@@ -219,9 +236,9 @@ namespace GHelper.Battery
                     _lastChargerSrc = src;
                 }
 
-                if (Mode == PdGuardMode.Auto)
+                if (Mode == PdGuardMode.Auto || IsProtected)
                 {
-                    CheckStartupDropCycle(now);
+                    if (Mode == PdGuardMode.Auto) CheckStartupDropCycle(now);
 
                     PruneFlaps(now);
                     if (FlapTimesMs.Count >= FlapThreshold)
@@ -285,9 +302,9 @@ namespace GHelper.Battery
             }
 
             long now = Environment.TickCount64;
-            if (mode == PdGuardMode.Auto)
+            if (mode == PdGuardMode.Auto || IsProtected)
             {
-                CheckStartupDropCycle(now);
+                if (mode == PdGuardMode.Auto) CheckStartupDropCycle(now);
                 PruneFlaps(now);
 
                 if (FlapTimesMs.Count >= FlapThreshold)
@@ -345,11 +362,11 @@ namespace GHelper.Battery
                     bool cooldownOk = (_lastLimitAdjustMs == 0) || ((now - _lastLimitAdjustMs) >= 5000);
                     if (desired < AppliedLimit || (charging && cooldownOk && AppliedLimit > MinLimit))
                     {
-                        int target = (desired < AppliedLimit) ? desired : Math.Max(MinLimit, AppliedLimit - 5);
+                        int target = (desired < AppliedLimit) ? desired : Math.Max(MinLimit, AppliedLimit - 10);
                         if (target < AppliedLimit)
                         {
                             _lastLimitAdjustMs = now;
-                            ApplyChargeLimitAndStepWatts(target, GetStepWatts(_stepIndex));
+                            ApplyChargeLimitAndStepWatts(target, CurrentStepWatts);
                             ShowAlert(
                                 warn: false,
                                 $"Passthrough limit lowered to {target}% (battery at {pct}%).");
@@ -471,10 +488,30 @@ namespace GHelper.Battery
                 IsBootProbeActive = false;
                 ActivateProtectionStep(0, now, PdGuardMode.Auto);
             }
-            else if ((now - _lastStepMs) >= 5000)
+            else if ((now - _lastStepMs) >= StepCooldownMs)
             {
-                int nextStep = Math.Min(_stepIndex + 1, DefaultStepWatts.Length - 1);
-                ActivateProtectionStep(nextStep, now, PdGuardMode.Auto);
+                int nextStep = _stepIndex + 1;
+                while (nextStep < DefaultStepWatts.Length && GetStepWatts(nextStep) >= CurrentStepWatts)
+                {
+                    nextStep++;
+                }
+
+                if (CurrentStepWatts <= MinPowerWatts || nextStep >= DefaultStepWatts.Length)
+                {
+                    _lastStepMs = now;
+                    FlapTimesMs.Clear();
+                    ApplyStepWattsOnly(CurrentStepWatts);
+                    if (_lastMinWattsWarnMs == 0 || (now - _lastMinWattsWarnMs) >= 60_000L)
+                    {
+                        _lastMinWattsWarnMs = now;
+                        ShowAlert(
+                            warn: true,
+                            $"PD Guard at minimum APU power ({CurrentStepWatts}W) and cutouts persist! Use native USB-C PD or a stronger charger.");
+                    }
+                    return;
+                }
+
+                ActivateProtectionStep(nextStep, now, Mode);
             }
         }
 
@@ -506,7 +543,7 @@ namespace GHelper.Battery
             return false;
         }
 
-        private static void ActivateProtectionStep(int stepIdx, long now, PdGuardMode triggerMode)
+        private static void ActivateProtectionStep(int stepIdx, long now, PdGuardMode triggerMode, bool silentAlert = false)
         {
             _stepIndex = Math.Clamp(stepIdx, 0, DefaultStepWatts.Length - 1);
             int platW = GetStepWatts(_stepIndex);
@@ -533,17 +570,21 @@ namespace GHelper.Battery
             // Disable dGPU when cutouts/PD condition happen in Auto or Manual
             bool dgpuWasDisabled = EnsureDgpuDisabled(forceDisable: triggerMode == PdGuardMode.Manual);
 
-            // Step 0 uses Silent mode's standard configured power limits; only stepIdx > 0 overrides wattage downward
-            if (_stepIndex > 0)
+            // Apply EC + PawnIO anti-spike SMU limits for all steps (step 0 and step-downs) after ModeControl finishes
+            _ = Task.Run(async () =>
             {
-                _ = Task.Run(async () =>
-                {
-                    await Task.Delay(500);
-                    ApplyStepWattsOnly(platW);
-                });
-            }
+                Program.modeControl.WaitForApply();
+                await Task.Delay(200);
+                ApplyStepWattsOnly(platW);
+            });
 
             RefreshUi();
+
+            if (silentAlert)
+            {
+                Logger.WriteLine($"PD Guard Manual init lock active: passthrough {limit}% ({platW}W, dgpuDisabled={dgpuWasDisabled}).");
+                return;
+            }
 
             if (triggerMode == PdGuardMode.Manual)
             {
@@ -571,7 +612,7 @@ namespace GHelper.Battery
         {
             AppliedLimit = limit;
             BatteryControl.SetBatteryChargeLimit(limit);
-            if (_stepIndex > 0) ApplyStepWattsOnly(platW);
+            ApplyStepWattsOnly(platW);
             RefreshUi();
         }
 
@@ -580,11 +621,7 @@ namespace GHelper.Battery
             try
             {
                 int cpuW = Math.Min(CpuLimitWatts, platW);
-                Program.acpi?.DeviceSet(AsusACPI.PPT_CPUB1, platW, "PdGuard_B1");
-                Program.acpi?.DeviceSet(AsusACPI.PPT_APUA3, platW, "PdGuard_A3");
-                Program.acpi?.DeviceSet(AsusACPI.PPT_APUA0, platW, "PdGuard_A0");
-                Program.acpi?.DeviceSet(AsusACPI.PPT_APUC1, platW, "PdGuard_C1");
-                Program.acpi?.DeviceSet(AsusACPI.PPT_CPUB0, cpuW, "PdGuard_B0");
+                Program.modeControl.ApplyPdGuardLimits(platW, cpuW);
             }
             catch (Exception ex)
             {
@@ -596,19 +633,30 @@ namespace GHelper.Battery
         {
             int defLimit = DefaultLimit;
             bool reEnableGpu = _disabledGpuByGuard && RestoreGpuOnExit;
+            bool wasProtected = IsProtected;
 
             IsProtected = false;
             _disabledGpuByGuard = false;
             _floor40Warned = false;
             _stepIndex = 0;
-            CurrentStepWatts = DefaultStepWatts[0];
+            CurrentStepWatts = GetStepWatts(0);
             _verifyPending = false;
             _disconnectSinceMs = 0;
             _pendingBarrelCheck = false;
+            _lastMinWattsWarnMs = 0;
             FlapTimesMs.Clear();
             AppliedLimit = defLimit;
 
             BatteryControl.SetBatteryChargeLimit(defLimit);
+
+            if (wasProtected)
+            {
+                _ = Task.Run(() =>
+                {
+                    Program.modeControl.ClearPdGuardSmu();
+                    Program.modeControl.AutoPower();
+                });
+            }
 
             if (reEnableGpu)
             {
@@ -666,9 +714,9 @@ namespace GHelper.Battery
 
         private static int ComputePassthroughLimit(int batteryPct)
         {
-            int raw = ((batteryPct - MarginPercent) / 5) * 5;
-            if ((batteryPct - MarginPercent) < 0) raw = MinLimit;
-            return Math.Clamp(raw, MinLimit, DefaultLimit);
+            int decade = (Math.Clamp(batteryPct, 0, 100) / 10) * 10;
+            int raw = decade - 10;
+            return Math.Clamp(raw, MinLimit, 90);
         }
 
         private static int ReadChargerSource()

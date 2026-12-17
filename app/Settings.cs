@@ -2203,6 +2203,13 @@ namespace GHelper
         public void VisualiseBatteryTitle(int limit)
         {
             if (InvokeRequired) { Invoke(() => VisualiseBatteryTitle(limit)); return; }
+            if (BatteryControl.chargeFull)
+            {
+                labelBatteryTitle.Text = Properties.Strings.BatteryChargeLimit + ": 100% (1x -> " + limit.ToString() + "%)";
+                labelBatteryTitle.ForeColor = colorStandard;
+                return;
+            }
+
             string suffix = PdAdapterGuard.IsLowBatteryAlert ? " [<= 20%!]"
                           : PdAdapterGuard.IsProtected ? " [PD]"
                           : "";
@@ -2240,6 +2247,7 @@ namespace GHelper
                 buttonBatteryFull.AccessibleName = Properties.Strings.BatteryChargeLimit + "100% off";
             }
 
+            VisualiseBatteryTitle(AppConfig.Get("charge_limit", sliderBattery.Value));
         }
 
 

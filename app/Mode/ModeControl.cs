@@ -338,6 +338,14 @@ namespace GHelper.Mode
             int limit_slow = AppConfig.GetMode("limit_slow", limit_total);
             int limit_fast = AppConfig.GetMode("limit_fast", limit_slow);
 
+            if (Battery.PdAdapterGuard.IsPowerCapped)
+            {
+                int cap = Battery.PdAdapterGuard.ActivePowerCapWatts;
+                limit_total = (limit_total > 0) ? Math.Min(limit_total, cap) : cap;
+                limit_slow = Math.Min(limit_slow, cap);
+                limit_fast = Math.Min(limit_fast, cap);
+            }
+
             if (limit_total > AsusACPI.MaxTotal) return;
             if (limit_total < AsusACPI.MinTotal) return;
 
@@ -358,6 +366,16 @@ namespace GHelper.Mode
             int limit_fast = AppConfig.GetMode("limit_fast");
 
             if (limit_slow < 0 || allAMD) limit_slow = limit_total;
+
+            if (Battery.PdAdapterGuard.IsPowerCapped)
+            {
+                int cap = Battery.PdAdapterGuard.ActivePowerCapWatts;
+                int cpuCap = Battery.PdAdapterGuard.ActiveCpuCapWatts;
+                limit_total = Math.Min(limit_total, cap);
+                limit_slow = Math.Min(limit_slow, cap);
+                limit_fast = Math.Min(limit_fast, cap);
+                limit_cpu = Math.Min(limit_cpu, cpuCap);
+            }
 
             if (limit_total > AsusACPI.MaxTotal) return;
             if (limit_total < AsusACPI.MinTotal) return;
@@ -403,6 +421,67 @@ namespace GHelper.Mode
 
             SetModeLabel();
 
+        }
+
+        public void ApplyPdGuardLimits(int platW, int cpuW)
+        {
+            platW = Math.Clamp(platW, AsusACPI.MinTotal, AsusACPI.MaxTotal);
+            cpuW = Math.Clamp(cpuW, AsusACPI.MinCPU, Math.Min(AsusACPI.MaxCPU, platW));
+
+            Program.acpi?.DeviceSet(AsusACPI.PPT_CPUB1, platW, "PdGuard_B1");
+            Program.acpi?.DeviceSet(AsusACPI.PPT_APUA3, platW, "PdGuard_A3");
+            Program.acpi?.DeviceSet(AsusACPI.PPT_APUA0, platW, "PdGuard_A0");
+            Program.acpi?.DeviceSet(AsusACPI.PPT_APUC1, platW, "PdGuard_C1");
+            Program.acpi?.DeviceSet(AsusACPI.PPT_CPUB0, cpuW, "PdGuard_B0");
+
+            if (CpuInfo.IsAMD && ProcessHelper.IsUserAdministrator())
+            {
+                var smu = GetSmu();
+                if (smu != null)
+                {
+                    smu.SetAllLimits(platW, platW, platW, out SmuStatus stapm, out SmuStatus fast, out SmuStatus slow);
+
+                    int vrmTdcMa = Math.Clamp(platW * 850, 12000, 45000);
+                    int vrmEdcMa = Math.Clamp(platW * 1100, 16000, 55000);
+                    int socTdcMa = Math.Clamp(Math.Max(10000, platW * 400), 10000, 18000);
+                    int socEdcMa = Math.Clamp(Math.Max(14000, platW * 550), 14000, 24000);
+
+                    SmuStatus tdc = smu.SetVrmCurrent(vrmTdcMa);
+                    SmuStatus edc = smu.SetVrmMaxCurrent(vrmEdcMa);
+                    SmuStatus socTdc = smu.SetVrmSocCurrent(socTdcMa);
+                    SmuStatus socEdc = smu.SetVrmSocMaxCurrent(socEdcMa);
+                    SmuStatus ps = smu.SetPowerSaving();
+
+                    Logger.WriteLine(
+                        $"PD Guard SMU: {platW}W (STAPM={stapm}, FAST={fast}, SLOW={slow}) | " +
+                        $"VRM TDC={vrmTdcMa}mA({tdc}) EDC={vrmEdcMa}mA({edc}) | " +
+                        $"SoC TDC={socTdcMa}mA({socTdc}) EDC={socEdcMa}mA({socEdc}) | PowerSaving={ps}");
+                }
+            }
+
+            customPower = cpuW;
+            SetModeLabel();
+        }
+
+        public void ClearPdGuardSmu(int resetWatts = 80)
+        {
+            if (!CpuInfo.IsAMD || !ProcessHelper.IsUserAdministrator()) return;
+            var smu = GetSmu();
+            if (smu == null) return;
+
+            int target = AppConfig.GetMode("limit_total");
+            if (target < AsusACPI.MinTotal || target > AsusACPI.MaxTotal) target = resetWatts;
+
+            smu.SetAllLimits(target, target, target, out SmuStatus stapm, out SmuStatus fast, out SmuStatus slow);
+            SmuStatus tdc = smu.SetVrmCurrent(65000);
+            SmuStatus edc = smu.SetVrmMaxCurrent(110000);
+            SmuStatus socTdc = smu.SetVrmSocCurrent(25000);
+            SmuStatus socEdc = smu.SetVrmSocMaxCurrent(35000);
+            SmuStatus mp = smu.SetMaxPerformance();
+
+            Logger.WriteLine(
+                $"PD Guard SMU cleared -> {target}W (STAPM={stapm}, FAST={fast}, SLOW={slow}) | " +
+                $"VRM({tdc}/{edc}) SoC({socTdc}/{socEdc}) MaxPerf={mp}");
         }
 
         public void SetCrossPower()

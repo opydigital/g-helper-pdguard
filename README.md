@@ -28,12 +28,13 @@ Using a `100W` USB-C PD charger with a `20V` Barrel adapter triggers repeated po
 This fork preserves upstream G-Helper's fan/power/GPU/display/peripheral features while removing the **Donate** button and integrating native USB-C PD protection directly into the UI, tray icon, and ACPI control loop:
 
 - **Minimalist `PD Guard` Panel (`Auto` | `Manual` | `Disable`):**
-  - **Auto:** Monitors Barrel cutouts (`2` cutouts within `10s`, `800ms` debounce) plus an active **`30s` (`500ms`) startup/post-resume drop-cycle probe**. Automatically switches to battery **passthrough**, applies **Silent** mode's standard configured power limits (with `35 → 25 → 20W` secondary step-down only if cutouts continue), and disables the **dedicated GPU (`GPU Eco`)** with a warning alert.
-  - **Manual:** Immediately locks battery **passthrough**, switches to **Silent** mode using Silent's configured power limits, and disables the **dedicated GPU (`GPU Eco`)** without auto-restoring on transient disconnects.
-  - **Disable:** Stops PD Guard monitoring and switches performance mode back to **Balanced** while **preserving the current GPU state** (`Eco` or `Standard`) and without raising the active battery limit back to `80%` mid-session.
-- **Reliable Charge Limit Enforcement:** Fixes ASUS EC & registry sync so hitting `100%` full-charge (`UnSetBatteryLimitFull`), startup initialization (`sliderBattery`), or one-off full charges never leave the EC stuck at `100%` instead of your configured limit (e.g. `80%` or `90%`).
+  - **Auto:** Monitors Barrel cutouts (`2` cutouts within `10s`, `800ms` debounce) plus an active **`30s` (`500ms`) startup/post-resume drop-cycle probe**. Automatically enforces decimal-10% battery **passthrough**, applies **Silent** mode plus **PawnIO AMD SMU anti-spike current limits**, adapts wattage dynamically down to **`5W`** (`40 → 35 → 30 → 25 → 20 → 15 → 10 → 8 → 5W`) only if cutouts persist, and disables the **dedicated GPU (`GPU Eco`)**.
+  - **Manual:** Immediately locks decimal-10% battery **passthrough**, switches to **Silent** mode, applies **PawnIO AMD SMU anti-spike protection**, disables the **dedicated GPU (`GPU Eco`)**, and shares the same adaptive step-down ladder (`40 → 5W`) without auto-restoring on transient disconnects.
+  - **Disable:** Stops PD Guard monitoring, clears SMU caps, and switches performance mode back to **Balanced** while **preserving the current GPU state** (`Eco` or `Standard`) and without raising the active battery limit back to `80%` mid-session.
+- **PawnIO AMD SMU Anti-Spike Protection (`app/Pawn/RyzenSmu.cs`):** Applies platform PPT caps alongside Ryzen MP1 SMU current ceilings (`VRM TDC`, `VRM EDC`, `SoC TDC`, `SoC EDC`) and `PowerSaving` boost damping (`0x12`), eliminating millisecond inrush spikes that trip USB-C PD OCP even at `40W`.
+- **Reliable `100%` One-Time Charge & Limit Enforcement:** Syncs `ChargingRate` registry on `100%` full-charge (`SetBatteryLimitFull`), blocks unsafe `100%` fast-charge while PD Guard passthrough is active on Barrel, and monitors charge completion in the background even when the window is closed (`15s` grace + sustained `!Charging` at `100%`).
 - **Visual Mode Persistence & Color Profile Fix:** Persists dismissal of the HDR/screen-off overlay (`force_visual`), flattens nested `.icm` extraction, recursively scans `.icm` profiles, and deduplicates install handlers so Visual Mode settings persist cleanly across launches.
-- **Continuous Battery Passthrough Tracking:** Computes `BatteryLimit` (`0x00120057`) in `5%` increments safely below current battery charge (`MarginPercent = 5`), stepping down automatically if battery charge slowly drifts downward until the ASUS `40%` firmware floor.
+- **Decimal-10% Battery Passthrough Tracking:** Programs `BatteryLimit` (`0x00120057`) strictly one `10%` decade below battery charge (`100% → 90%`, `91–99% → 80%`, `80–89% → 70%`, down to the ASUS `40%` firmware floor).
 - **Auto-Restore on Safe Power Sources (in `Auto` mode):** Automatically restores default limits (`80%`) when switched to **native USB-C PD** (bitwise `ChargerMode > 0 && (ChargerMode & 1) == 0`, matching EC flags such as `2` or `18` / `0x12`) or after sustained battery operation (`>= 6s`).
 - **Low-Battery Alert (`<= 20%`):** Fires a sound + warning balloon notification + crimson tray shield when battery reaches `<= 20%` away from native USB-C PD, advising the user to charge via the native USB-C port or original Power Jack brick.
 - **Dynamic Mode-Colored Shield & Bolt Tray Icon (`app/UI/ShieldIconFactory.cs`):**
@@ -77,6 +78,8 @@ This fork preserves upstream G-Helper's fan/power/GPU/display/peripheral feature
 | `pd_disable_dgpu` | `1` | Automatically disables dGPU (`GPU Eco`) on PD charger cutout |
 | `pd_restore_gpu` | `0` | `1` = re-enable dGPU on restore; `0` = keep Eco until changed |
 | `pd_cpu_limit_watts` | `20` | `PPT_CPUB0` CPU cap reserving headroom for the Radeon 680M iGPU |
+| `pd_min_watts` | `5` | Minimum APU/platform wattage floor during adaptive step-down |
+| `pd_step_cooldown_ms` | `4000` | Cooldown window (ms) between consecutive adaptive step-downs |
 
 ---
 

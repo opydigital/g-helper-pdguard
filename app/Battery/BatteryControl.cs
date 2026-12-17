@@ -7,6 +7,11 @@ namespace GHelper.Battery
     public static class BatteryControl
     {
 
+        private static System.Timers.Timer? _fullChargeTimer;
+        private static long _fullChargeEnteredMs;
+        private static int _fullSettledCount;
+        private static int _checkingFull;
+
         static bool _chargeFull = AppConfig.Is("charge_full");
         public static bool chargeFull
         {
@@ -21,6 +26,24 @@ namespace GHelper.Battery
             }
         }
 
+        private static void EnsureFullChargeMonitor(bool enable)
+        {
+            if (enable)
+            {
+                if (_fullChargeTimer == null)
+                {
+                    _fullChargeTimer = new System.Timers.Timer(5000) { AutoReset = true };
+                    _fullChargeTimer.Elapsed += (_, _) => CheckFullChargeComplete();
+                }
+                _fullChargeTimer.Start();
+            }
+            else
+            {
+                _fullChargeTimer?.Stop();
+                _fullSettledCount = 0;
+            }
+        }
+
         public static void ToggleBatteryLimitFull()
         {
             if (chargeFull) SetBatteryChargeLimit();
@@ -29,23 +52,85 @@ namespace GHelper.Battery
 
         public static void SetBatteryLimitFull()
         {
+            if (PdAdapterGuard.IsProtected && PdAdapterGuard.IsOnBarrel())
+            {
+                PdAdapterGuard.NotifyFullChargeBlocked();
+                Program.settingsForm?.VisualiseBatteryFull();
+                return;
+            }
+
             chargeFull = true;
+            _fullChargeEnteredMs = Environment.TickCount64;
+            _fullSettledCount = 0;
+
+            SetAsusChargeLimit(100);
             Program.acpi.DeviceSet(AsusACPI.BatteryLimit, 100, "BatteryLimit");
-            Program.settingsForm.VisualiseBatteryFull();
+            EnsureFullChargeMonitor(true);
+            Program.settingsForm?.VisualiseBatteryFull();
+        }
+
+        public static void CheckFullChargeComplete(decimal? measuredCapacity = null)
+        {
+            if (!chargeFull)
+            {
+                EnsureFullChargeMonitor(false);
+                return;
+            }
+
+            if (Interlocked.Exchange(ref _checkingFull, 1) == 1) return;
+            try
+            {
+                if ((Environment.TickCount64 - _fullChargeEnteredMs) < 15000)
+                {
+                    _fullSettledCount = 0;
+                    return;
+                }
+
+                var ps = SystemInformation.PowerStatus;
+                bool online = ps.PowerLineStatus == PowerLineStatus.Online;
+                bool charging = (ps.BatteryChargeStatus & BatteryChargeStatus.Charging) != 0;
+                int pct = (int)Math.Clamp(Math.Round(ps.BatteryLifePercent * 100f), 0, 100);
+
+                bool settled = online && !charging && (pct >= 100 || (measuredCapacity.HasValue && measuredCapacity.Value >= 99.8m));
+                if (settled)
+                {
+                    _fullSettledCount++;
+                    if (_fullSettledCount >= 2)
+                    {
+                        UnSetBatteryLimitFull();
+                    }
+                }
+                else
+                {
+                    _fullSettledCount = 0;
+                }
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _checkingFull, 0);
+            }
         }
 
         public static void UnSetBatteryLimitFull()
         {
+            EnsureFullChargeMonitor(false);
             chargeFull = false;
             Logger.WriteLine("Battery fully charged");
-            Program.settingsForm.Invoke(Program.settingsForm.VisualiseBatteryFull);
-            SetBatteryChargeLimit();
+            if (Program.settingsForm is { IsDisposed: false, IsHandleCreated: true, InvokeRequired: true })
+            {
+                Program.settingsForm.BeginInvoke(() => SetBatteryChargeLimit());
+            }
+            else
+            {
+                SetBatteryChargeLimit();
+            }
         }
 
         public static void AutoBattery(bool init = false)
         {
             if (PdAdapterGuard.IsProtected)
             {
+                EnsureFullChargeMonitor(false);
                 SetBatteryChargeLimit(PdAdapterGuard.AppliedLimit);
                 return;
             }
@@ -81,6 +166,7 @@ namespace GHelper.Battery
                 else if (limit < 60) limit = 60;
             }
 
+            EnsureFullChargeMonitor(false);
             SetAsusChargeLimit(limit);
 
             Program.acpi.DeviceSet(AsusACPI.BatteryLimit, limit, "BatteryLimit");

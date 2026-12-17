@@ -2,6 +2,19 @@
 
 All notable changes in **G-Helper PD Guard** (`opydigital/g-helper-pdguard`), forked from [`seerge/g-helper`](https://github.com/seerge/g-helper) (`upstream-base`).
 
+## [0.03a] — 2026-12-16
+
+### Added
+- **PawnIO AMD SMU Anti-Spike Protection (`app/Pawn/RyzenSmu.cs`, `app/Mode/ModeControl.cs`):** Added MP1 mailbox opcodes `SetVrmCurrent` (`0x1A`), `SetVrmSocCurrent` (`0x1B`), `SetVrmMaxCurrent` (`0x1C`), `SetVrmSocMaxCurrent` (`0x1D`), `SetPowerSaving` (`0x12`), and `SetMaxPerformance` (`0x11`). Verified on Ryzen 7 7735HS (`SMU v1093.63.0`) with all statuses returning `OK`.
+- **Adaptive Wattage Scaling Down to `5W`:** Expanded PD Guard step-down ladder to `[40, 35, 30, 25, 20, 15, 10, 8, 5]W` (`pd_min_watts = 5`) across both `Auto` and `Manual` modes, locking on the lowest stable wattage without oscillating upward and synchronizing `ModeControl.WaitForApply()` so `AutoPower()` / Ryzen SMU never overwrite active caps.
+
+### Changed
+- **Decimal-10% Battery Passthrough Rule:** Updated `ComputePassthroughLimit()` to keep `BatteryLimit` strictly one `10%` decade below current charge (`100% → 90%`, `91–99% → 80%`, `80–89% → 70%`, down to the `40%` firmware floor).
+- **Unified `Manual` & `Auto` Power Control:** Consolidated `Manual` boot initialization (`Init()`) and `Auto` triggers onto `ActivateProtectionStep()` so both modes apply identical EC + PawnIO anti-spike protection from Step 0.
+
+### Fixed
+- **One-Time `100%` Charge Button (`BatteryControl.cs`, `HardwareControl.cs`, `Settings.cs`):** Synced `ChargingRate` registry on activation, blocked unsafe `100%` charging while PD Guard passthrough is active on Barrel, replaced premature `> 99%` cancellation with a background `5s` completion monitor (`15s` grace + two consecutive `!Charging` readings at `100%`), and added `100% (1x -> limit%)` title feedback.
+
 ## [0.02a] — 2026-12-13
 
 ### Changed
