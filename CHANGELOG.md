@@ -2,6 +2,11 @@
 
 All notable changes in **G-Helper PD Guard** (`opydigital/g-helper-pdguard`), forked from [`seerge/g-helper`](https://github.com/seerge/g-helper) (`upstream-base`).
 
+## [0.05a] — 2026-12-17
+
+### Added
+- **PawnIO Driver Enforcement & 1-Click Auto-Installer (`app/Pawn/PawnIOInstaller.cs`):** Checks for the PawnIO driver at startup on AMD APUs, prompts for 1-click silent installation via `winget` (`namazso.PawnIO`) with official `PawnIO_setup.exe -install -silent` fallback, requires PawnIO before switching to `Auto`/`Manual`, and displays a clickable `Install PawnIO` link in the `PD Guard` header whenever missing.
+
 ## [0.04a] — 2026-12-17
 
 ### Changed

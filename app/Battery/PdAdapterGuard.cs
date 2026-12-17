@@ -1,5 +1,6 @@
 using GHelper.Helpers;
 using GHelper.Mode;
+using GHelper.Pawn;
 using System.Media;
 
 namespace GHelper.Battery
@@ -106,6 +107,23 @@ namespace GHelper.Battery
         {
             RunOnUi(() =>
             {
+                if (mode != PdGuardMode.Off && !PawnIOInstaller.IsReady())
+                {
+                    ShowAlert(
+                        warn: true,
+                        "PawnIO Driver Required",
+                        "Install PawnIO to enable PD Guard",
+                        AccentRed,
+                        "PD Guard blocked mode change because the PawnIO driver is not installed.");
+                    RefreshUi();
+                    _ = PawnIOInstaller.PromptAndInstallAsync().ContinueWith(t =>
+                    {
+                        if (t.Status == TaskStatus.RanToCompletion && t.Result)
+                            SetMode(mode);
+                    });
+                    return;
+                }
+
                 PdGuardMode prev = Mode;
                 AppConfig.Set("pd_guard_mode", (int)mode);
                 AppConfig.Set("pd_guard", mode == PdGuardMode.Off ? 0 : 1);

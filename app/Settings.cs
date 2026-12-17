@@ -8,6 +8,7 @@ using GHelper.Gpu;
 using GHelper.Helpers;
 using GHelper.Input;
 using GHelper.Mode;
+using GHelper.Pawn;
 using GHelper.Peripherals;
 using GHelper.Peripherals.Headset;
 using GHelper.Peripherals.Keyboard;
@@ -307,6 +308,11 @@ namespace GHelper
             buttonPdAuto.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Auto);
             buttonPdManual.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Manual);
             buttonPdOff.Click += (_, _) => PdAdapterGuard.SetMode(PdGuardMode.Off);
+            labelPdGuardStatus.Click += async (_, _) =>
+            {
+                if (!PawnIOInstaller.IsReady())
+                    await PawnIOInstaller.PromptAndInstallAsync();
+            };
 
             toolTip.SetToolTip(buttonPdAuto, "Monitors Power Jack cutouts (including startup/resume) and enables passthrough + GPU Eco automatically.");
             toolTip.SetToolTip(buttonPdManual, "Immediately locks battery passthrough, Silent mode, and disables the dedicated GPU.");
@@ -1031,35 +1037,49 @@ namespace GHelper
             buttonPdOff.Activated = (mode == PdGuardMode.Off);
 
             Color stateColor;
-            if (PdAdapterGuard.IsLowBatteryAlert)
+            if (!PawnIOInstaller.IsReady())
             {
-                labelPdGuard.Text = "PD Guard: Battery <= 20%!";
-                labelPdGuardStatus.Text = "Use USB-C / Original";
+                labelPdGuard.Text = "PD Guard: PawnIO Missing";
+                labelPdGuardStatus.Text = PawnIOInstaller.IsInstalling ? "Installing..." : "Install PawnIO";
+                labelPdGuardStatus.Cursor = Cursors.Hand;
+                toolTip.SetToolTip(labelPdGuardStatus, "Click to automatically install the required PawnIO driver.");
                 stateColor = colorTurbo;
-            }
-            else if (mode == PdGuardMode.Off)
-            {
-                labelPdGuard.Text = "PD Guard: Disabled";
-                labelPdGuardStatus.Text = "Off";
-                stateColor = colorGray;
-            }
-            else if (PdAdapterGuard.IsProtected)
-            {
-                labelPdGuard.Text = (mode == PdGuardMode.Manual) ? "PD Guard: Manual" : "PD Guard: Protected";
-                labelPdGuardStatus.Text = $"Passthrough {PdAdapterGuard.AppliedLimit}% ({PdAdapterGuard.CurrentStepWatts}W)";
-                stateColor = Color.FromArgb(245, 158, 11);
-            }
-            else if (PdAdapterGuard.IsBootProbeActive)
-            {
-                labelPdGuard.Text = "PD Guard: Auto";
-                labelPdGuardStatus.Text = "Monitoring boot...";
-                stateColor = colorStandard;
             }
             else
             {
-                labelPdGuard.Text = "PD Guard: Auto";
-                labelPdGuardStatus.Text = "Active";
-                stateColor = colorEco;
+                labelPdGuardStatus.Cursor = Cursors.Default;
+                toolTip.SetToolTip(labelPdGuardStatus, "");
+
+                if (PdAdapterGuard.IsLowBatteryAlert)
+                {
+                    labelPdGuard.Text = "PD Guard: Battery <= 20%!";
+                    labelPdGuardStatus.Text = "Use USB-C / Original";
+                    stateColor = colorTurbo;
+                }
+                else if (mode == PdGuardMode.Off)
+                {
+                    labelPdGuard.Text = "PD Guard: Disabled";
+                    labelPdGuardStatus.Text = "Off";
+                    stateColor = colorGray;
+                }
+                else if (PdAdapterGuard.IsProtected)
+                {
+                    labelPdGuard.Text = (mode == PdGuardMode.Manual) ? "PD Guard: Manual" : "PD Guard: Protected";
+                    labelPdGuardStatus.Text = $"Passthrough {PdAdapterGuard.AppliedLimit}% ({PdAdapterGuard.CurrentStepWatts}W)";
+                    stateColor = Color.FromArgb(245, 158, 11);
+                }
+                else if (PdAdapterGuard.IsBootProbeActive)
+                {
+                    labelPdGuard.Text = "PD Guard: Auto";
+                    labelPdGuardStatus.Text = "Monitoring boot...";
+                    stateColor = colorStandard;
+                }
+                else
+                {
+                    labelPdGuard.Text = "PD Guard: Auto";
+                    labelPdGuardStatus.Text = "Active";
+                    stateColor = colorEco;
+                }
             }
 
             labelPdGuardStatus.ForeColor = stateColor;

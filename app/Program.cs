@@ -6,6 +6,7 @@ using GHelper.Helpers;
 using GHelper.Input;
 using GHelper.Mode;
 using GHelper.Overlay;
+using GHelper.Pawn;
 using GHelper.Peripherals;
 using GHelper.UI;
 using GHelper.USB;
@@ -165,6 +166,12 @@ namespace GHelper
             unRegPowerNotifyLid = NativeMethods.RegisterPowerSettingNotification(settingsForm.Handle, PowerSettingGuid.LIDSWITCH_STATE_CHANGE, NativeMethods.DEVICE_NOTIFY_WINDOW_HANDLE);
             unRegPowerNotifyEnergy = NativeMethods.RegisterPowerSettingNotification(settingsForm.Handle, PowerSettingGuid.EnergySaverStatus, NativeMethods.DEVICE_NOTIFY_WINDOW_HANDLE);
             unRegSuspendResume = NativeMethods.RegisterSuspendResumeNotification(settingsForm.Handle, NativeMethods.DEVICE_NOTIFY_WINDOW_HANDLE);
+
+            if (!PawnIOInstaller.IsReady())
+            {
+                Logger.WriteLine("PawnIO driver not detected on AMD CPU — prompting installation.");
+                PawnIOInstaller.PromptAndInstallAsync(isStartup: true).GetAwaiter().GetResult();
+            }
 
             PdAdapterGuard.Init();
 

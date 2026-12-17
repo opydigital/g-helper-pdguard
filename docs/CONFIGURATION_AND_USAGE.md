@@ -4,6 +4,7 @@
 
 - **OS:** Windows 10 / 11 (x64)
 - **Runtime:** [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+- **PawnIO Driver (Required on AMD):** Checked automatically at startup on AMD APUs (`PawnIOInstaller`); supports 1-click silent install via `winget install --id namazso.PawnIO --exact --silent --accept-source-agreements --accept-package-agreements` or `PawnIO_setup.exe -install -silent`.
 - **Permissions:** Administrator privileges (`app.manifest` sets `requireAdministrator`; when "Run on Startup" is checked, G-Helper schedules a `Highest` privilege logon task automatically).
 
 ---
