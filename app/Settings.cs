@@ -325,6 +325,7 @@ namespace GHelper
 
             panelPerformance.Focus();
             InitVisual();
+            ApplySectionTypography();
         }
 
         private void ButtonArmoury_Click(object? sender, EventArgs e)
@@ -1082,6 +1083,7 @@ namespace GHelper
                 }
             }
 
+            labelPdGuard.ForeColor = stateColor;
             labelPdGuardStatus.ForeColor = stateColor;
 
             Image? oldImg = picturePdGuard.BackgroundImage;
@@ -1921,6 +1923,23 @@ namespace GHelper
                 VisualiseMode(mode);
         }
 
+        public void ApplySectionTypography()
+        {
+            if (InvokeRequired) { Invoke(ApplySectionTypography); return; }
+            labelSreen.ForeColor = colorStandard;
+            labelGammaTitle.ForeColor = colorViolet;
+            labelKeyboard.ForeColor = colorCustom;
+            labelCPUFan.ForeColor = foreMuted;
+            labelGPUFan.ForeColor = foreMuted;
+            labelMidFan.ForeColor = foreMuted;
+            labelCharge.ForeColor = foreMuted;
+            labelVersion.ForeColor = colorGray;
+            VisualiseMode(Modes.GetCurrent());
+            VisualiseGPUMode();
+            VisualiseBatteryTitle(AppConfig.Get("charge_limit", sliderBattery.Value));
+            VisualisePdGuard();
+        }
+
         protected void VisualiseMode(int mode)
         {
             buttonSilent.Activated = false;
@@ -1932,22 +1951,27 @@ namespace GHelper
             {
                 case AsusACPI.PerformanceSilent:
                     buttonSilent.Activated = true;
+                    labelPerf.ForeColor = colorEco;
                     break;
                 case AsusACPI.PerformanceTurbo:
                     buttonTurbo.Activated = true;
+                    labelPerf.ForeColor = colorTurbo;
                     break;
                 case AsusACPI.PerformanceBalanced:
                     buttonBalanced.Activated = true;
+                    labelPerf.ForeColor = colorStandard;
                     break;
                 default:
                     buttonFans.Activated = true;
-                    buttonFans.BorderColor = Modes.GetBase(mode) switch
+                    Color customAccent = Modes.GetBase(mode) switch
                     {
                         AsusACPI.PerformanceSilent => colorEco,
                         AsusACPI.PerformanceTurbo => colorTurbo,
-                        AsusACPI.PerformanceFullSpeed => Color.Orange,
-                        _ => colorStandard,
+                        AsusACPI.PerformanceFullSpeed => colorCustom,
+                        _ => colorViolet,
                     };
+                    buttonFans.BorderColor = customAccent;
+                    labelPerf.ForeColor = customAccent;
                     break;
             }
 
@@ -2127,11 +2151,13 @@ namespace GHelper
                     buttonEco.Activated = !GPUAuto;
                     buttonOptimized.Activated = GPUAuto;
                     labelGPU.Text = Properties.Strings.GPUMode + ": " + Properties.Strings.GPUModeEco;
+                    labelGPU.ForeColor = colorEco;
                     panelGPU.AccessibleName = Properties.Strings.GPUMode + " - " + (GPUAuto ? Properties.Strings.Optimized : Properties.Strings.EcoMode);
                     break;
                 case AsusACPI.GPUModeUltimate:
                     buttonUltimate.Activated = true;
                     labelGPU.Text = Properties.Strings.GPUMode + ": " + Properties.Strings.GPUModeUltimate;
+                    labelGPU.ForeColor = colorTurbo;
                     panelGPU.AccessibleName = Properties.Strings.GPUMode + " - " + Properties.Strings.UltimateMode;
                     break;
                 default:
@@ -2139,6 +2165,7 @@ namespace GHelper
                     buttonStandard.Activated = !GPUAuto;
                     buttonOptimized.Activated = GPUAuto;
                     labelGPU.Text = Properties.Strings.GPUMode + ": " + (AppConfig.IsAlwaysUltimate() ? Properties.Strings.GPUModeUltimate : Properties.Strings.GPUModeStandard);
+                    labelGPU.ForeColor = GPUAuto ? colorViolet : colorStandard;
                     panelGPU.AccessibleName = Properties.Strings.GPUMode + " - " + (GPUAuto ? Properties.Strings.Optimized : Properties.Strings.StandardMode);
                     break;
             }
@@ -2236,7 +2263,7 @@ namespace GHelper
             labelBatteryTitle.Text = Properties.Strings.BatteryChargeLimit + ": " + limit.ToString() + "%" + suffix;
             labelBatteryTitle.ForeColor = PdAdapterGuard.IsLowBatteryAlert
                 ? colorTurbo
-                : PdAdapterGuard.IsProtected ? Color.FromArgb(245, 158, 11) : foreMain;
+                : PdAdapterGuard.IsProtected ? colorCustom : colorEco;
         }
 
         public void VisualiseBattery(int limit)

@@ -335,6 +335,9 @@ namespace GHelper
 
 
             InitTheme();
+            labelBindings.ForeColor = colorStandard;
+            labelBacklightTitle.ForeColor = colorCustom;
+            labelSettings.ForeColor = colorViolet;
             Shown += Keyboard_Shown;
 
             comboKeyboardSpeed.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -489,6 +492,9 @@ namespace GHelper
             pictureHelp.Click += PictureHelp_Click;
             buttonResetBindings.Click += ButtonResetBindings_Click;
             buttonServices.Click += ButtonServices_Click;
+            buttonServicesWatch.Click += ButtonServicesWatch_Click;
+            toolTip.SetToolTip(buttonServicesWatch, "Monitors and keeps conflicting ASUS services disabled by default (startup, resume, and every 60s; preserves AsusPTPService touchpad).");
+            VisualiseServicesWatch();
 
             pictureLog.Click += PictureLog_Click;
 
@@ -787,6 +793,37 @@ namespace GHelper
             });
         }
 
+        private void VisualiseServicesWatch()
+        {
+            bool watching = AsusService.ShouldKeepStopped();
+            buttonServicesWatch.BorderColor = watching ? colorEco : colorGray;
+            buttonServicesWatch.Activated = watching;
+            buttonServicesWatch.Text = watching ? "Auto-Stop: ON" : "Auto-Stop: OFF";
+        }
+
+        private void ButtonServicesWatch_Click(object? sender, EventArgs e)
+        {
+            if (AsusService.ShouldKeepStopped())
+            {
+                AppConfig.Set("services_skip", 1);
+                VisualiseServicesWatch();
+                Program.toast?.RunPdToast("ASUS Watchdog Off", "Manual service control enabled", colorGray, 2400);
+            }
+            else
+            {
+                AppConfig.Set("services_skip", 0);
+                AppConfig.Set("services_disabled", 1);
+                VisualiseServicesWatch();
+                Program.toast?.RunPdToast("ASUS Watchdog On", "Keeping conflicting services stopped", colorEco, 2600);
+                Task.Run(() =>
+                {
+                    AsusService.StopOnStartup();
+                    Thread.Sleep(500);
+                    if (!IsDisposed) BeginInvoke(InitServices);
+                });
+            }
+        }
+
         private void VisualiseServices(int servicesCount)
         {
             if (servicesCount > 0)
@@ -797,10 +834,11 @@ namespace GHelper
             else
             {
                 buttonServices.Text = Properties.Strings.Start;
-                labelServices.ForeColor = colorStandard;
+                labelServices.ForeColor = colorEco;
             }
 
             labelServices.Text = Properties.Strings.AsusServicesRunning + ":  " + servicesCount;
+            VisualiseServicesWatch();
             buttonServices.Enabled = true;
 
         }
@@ -812,6 +850,7 @@ namespace GHelper
             if (AsusService.GetRunningCount() > 0)
             {
                 labelServices.Text = Properties.Strings.StoppingServices + " ...";
+                AppConfig.Set("services_skip", 0);
                 Task.Run(() =>
                 {
                     AsusService.StopAsusServices();

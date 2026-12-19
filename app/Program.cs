@@ -280,6 +280,7 @@ namespace GHelper
 
                     Debug.WriteLine("Theme Changed");
                     settingsForm.InitContextMenuTheme();
+                    settingsForm.ApplySectionTypography();
                     settingsForm.VisualiseIcon(true);
                     settingsForm.VisualiseFnLock();
                     settingsForm.VisualiseBatteryFull();

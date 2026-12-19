@@ -2,6 +2,14 @@
 
 All notable changes in **G-Helper PD Guard** (`opydigital/g-helper-pdguard`), forked from [`seerge/g-helper`](https://github.com/seerge/g-helper) (`upstream-base`).
 
+## [0.07a] — 2026-12-19
+
+### Added
+- **ASUS Services `Auto-Stop` Toggle in Extra (`app/Extra.Designer.cs`, `app/Extra.cs`):** Added a dedicated **`Auto-Stop: ON/OFF`** button inside the **Extra** window (keeping the main window uncluttered) to control the background watchdog that keeps conflicting ASUS services stopped by default.
+
+### Changed
+- **Stylish Colorful UI Typography & Palette (`app/UI/RForm.cs`, `app/UI/ControlHelper.cs`, `app/Settings.cs`, `app/Extra.cs`):** Updated dark theme surfaces to slate-obsidian (`#14161B`) matching the PD Guard OSD, introduced cached `Segoe UI Variable Display` / `Text` font upgrades (no GDI handle leaks), and color-coded section headers and status titles dynamically (Emerald, Sky Blue, Coral Red, Amber Gold, Soft Violet).
+
 ## [0.06a] — 2026-12-19
 
 ### Changed

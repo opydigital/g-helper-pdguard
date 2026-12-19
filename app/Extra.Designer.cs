@@ -35,6 +35,7 @@ namespace GHelper
             panelServices = new Panel();
             pictureService = new PictureBox();
             labelServices = new Label();
+            buttonServicesWatch = new RButton();
             buttonServices = new RButton();
             panelBindingsHeader = new Panel();
             buttonResetBindings = new RButton();
@@ -188,6 +189,7 @@ namespace GHelper
             panelServices.AccessibleRole = AccessibleRole.Grouping;
             panelServices.Controls.Add(pictureService);
             panelServices.Controls.Add(labelServices);
+            panelServices.Controls.Add(buttonServicesWatch);
             panelServices.Controls.Add(buttonServices);
             panelServices.Dock = DockStyle.Top;
             panelServices.Location = new Point(15, 1778);
@@ -215,19 +217,36 @@ namespace GHelper
             labelServices.TabIndex = 20;
             labelServices.Text = "Asus Services Running";
             // 
+            // buttonServicesWatch
+            // 
+            buttonServicesWatch.Activated = false;
+            buttonServicesWatch.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            buttonServicesWatch.BackColor = SystemColors.ButtonHighlight;
+            buttonServicesWatch.BorderColor = Color.Transparent;
+            buttonServicesWatch.BorderRadius = 5;
+            buttonServicesWatch.FlatStyle = FlatStyle.Flat;
+            buttonServicesWatch.Location = new Point(505, 11);
+            buttonServicesWatch.Margin = new Padding(5, 3, 5, 3);
+            buttonServicesWatch.Name = "buttonServicesWatch";
+            buttonServicesWatch.Secondary = false;
+            buttonServicesWatch.Size = new Size(216, 53);
+            buttonServicesWatch.TabIndex = 18;
+            buttonServicesWatch.Text = "Auto-Stop: ON";
+            buttonServicesWatch.UseVisualStyleBackColor = false;
+            // 
             // buttonServices
             // 
             buttonServices.Activated = false;
-            buttonServices.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            buttonServices.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             buttonServices.BackColor = SystemColors.ButtonHighlight;
             buttonServices.BorderColor = Color.Transparent;
-            buttonServices.BorderRadius = 2;
+            buttonServices.BorderRadius = 5;
             buttonServices.FlatStyle = FlatStyle.Flat;
-            buttonServices.Location = new Point(713, 11);
+            buttonServices.Location = new Point(733, 11);
             buttonServices.Margin = new Padding(5, 3, 5, 3);
             buttonServices.Name = "buttonServices";
             buttonServices.Secondary = false;
-            buttonServices.Size = new Size(256, 53);
+            buttonServices.Size = new Size(200, 53);
             buttonServices.TabIndex = 19;
             buttonServices.Text = "Start Services";
             buttonServices.UseVisualStyleBackColor = false;
@@ -1793,6 +1812,7 @@ namespace GHelper
 
         #endregion
         private Panel panelServices;
+        private RButton buttonServicesWatch;
         private RButton buttonServices;
         private Label labelServices;
         private Panel panelBindingsHeader;

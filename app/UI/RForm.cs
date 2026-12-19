@@ -6,11 +6,12 @@ namespace GHelper.UI
     public class RForm : Form
     {
 
-        public static Color colorEco = Color.FromArgb(255, 6, 180, 138);
-        public static Color colorStandard = Color.FromArgb(255, 58, 174, 239);
-        public static Color colorTurbo = Color.FromArgb(255, 255, 32, 32);
-        public static Color colorCustom = Color.FromArgb(255, 255, 128, 0);
-        public static Color colorGray = Color.FromArgb(255, 168, 168, 168);
+        public static Color colorEco = Color.FromArgb(255, 16, 185, 129);
+        public static Color colorStandard = Color.FromArgb(255, 56, 189, 248);
+        public static Color colorTurbo = Color.FromArgb(255, 239, 68, 68);
+        public static Color colorCustom = Color.FromArgb(255, 245, 158, 11);
+        public static Color colorViolet = Color.FromArgb(255, 167, 139, 250);
+        public static Color colorGray = Color.FromArgb(255, 148, 163, 184);
 
 
         public static Color buttonMain;
@@ -18,6 +19,7 @@ namespace GHelper.UI
 
         public static Color formBack;
         public static Color foreMain;
+        public static Color foreMuted;
         public static Color borderMain;
         public static Color borderSecond;
         public static Color chartMain;
@@ -55,16 +57,17 @@ namespace GHelper.UI
 
             if (darkTheme)
             {
-                buttonMain = Color.FromArgb(255, 46, 46, 46);
-                buttonSecond = Color.FromArgb(255, 36, 36, 36);
+                buttonMain = Color.FromArgb(255, 34, 38, 46);
+                buttonSecond = Color.FromArgb(255, 27, 30, 37);
 
-                formBack = Color.FromArgb(255, 28, 28, 28);
-                foreMain = Color.FromArgb(255, 240, 240, 240);
-                borderMain = Color.FromArgb(255, 55, 55, 55);
-                borderSecond = Color.FromArgb(255, 42, 42, 42);
+                formBack = Color.FromArgb(255, 20, 22, 27);
+                foreMain = Color.FromArgb(255, 244, 246, 250);
+                foreMuted = Color.FromArgb(255, 172, 182, 198);
+                borderMain = Color.FromArgb(255, 54, 60, 72);
+                borderSecond = Color.FromArgb(255, 40, 45, 54);
 
-                chartMain = Color.FromArgb(255, 35, 35, 35);
-                chartGrid = Color.FromArgb(255, 70, 70, 70);
+                chartMain = Color.FromArgb(255, 27, 30, 37);
+                chartGrid = Color.FromArgb(255, 60, 68, 82);
             }
             else
             {
@@ -73,6 +76,7 @@ namespace GHelper.UI
 
                 formBack = SystemColors.Control;
                 foreMain = SystemColors.ControlText;
+                foreMuted = Color.FromArgb(255, 95, 105, 120);
                 borderMain = Color.FromArgb(255, 220, 220, 220);
                 borderSecond = Color.FromArgb(255, 215, 215, 215);
 

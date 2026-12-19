@@ -68,7 +68,7 @@ All PD Guard settings live alongside standard G-Helper settings in `%AppData%\GH
 - `pd_step_cooldown_ms` (`4000`): Minimum interval (`ms`) between consecutive wattage step-downs.
 - `allow_upstream_updates` (`0`): Set `1` only if you want update checks against upstream `seerge/g-helper`.
 - `services_disabled` (`1`): Fork default stops/disables conflicting ASUS background services (`ASUSOptimization`, etc., keeping `AsusPTPService` touchpad active) so G-Helper owns `Fn` hotkeys, OSDs, and battery charge limits. Click **Extra → Start** to set `0` if you temporarily need MyASUS.
-- `services_skip` (`0`): Set `1` to disable automatic ASUS service suppression and watchdog completely.
+- `services_skip` (`0`): Controlled by the **`Auto-Stop: ON/OFF`** toggle button in **Extra** (set `1` to disable automatic ASUS service suppression and watchdog completely).
 
 ---
 

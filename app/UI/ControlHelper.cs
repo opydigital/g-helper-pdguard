@@ -14,6 +14,36 @@ public static class ControlHelper
     static bool _darkMode = false;
     static float _scale = 1;
 
+    private static readonly string UiDisplayFont = ResolveFontFamily("Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI");
+    private static readonly string UiTextFont = ResolveFontFamily("Segoe UI Variable Text", "Segoe UI");
+    private static readonly Dictionary<(string family, float size, FontStyle style), Font> FontCache = new();
+
+    private static string ResolveFontFamily(params string[] candidates)
+    {
+        try
+        {
+            using var installed = new System.Drawing.Text.InstalledFontCollection();
+            foreach (string candidate in candidates)
+            {
+                if (installed.Families.Any(f => string.Equals(f.Name, candidate, StringComparison.OrdinalIgnoreCase)))
+                    return candidate;
+            }
+        }
+        catch { }
+        return "Segoe UI";
+    }
+
+    private static Font GetCachedFont(string family, float size, FontStyle style)
+    {
+        var key = (family, size, style);
+        if (!FontCache.TryGetValue(key, out Font? font))
+        {
+            font = new Font(family, size, style);
+            FontCache[key] = font;
+        }
+        return font;
+    }
+
     public static float Scale => _scale;
     public static bool DarkMode => _darkMode;
 
@@ -68,6 +98,7 @@ public static class ControlHelper
             {
                 button.BackColor = button.Secondary ? RForm.buttonSecond : RForm.buttonMain;
                 button.ForeColor = RForm.foreMain;
+                button.Font = GetCachedFont(UiTextFont, button.Font.Size, button.Font.Style);
 
                 button.FlatStyle = FlatStyle.Flat;
                 if (!button.Borderless)
@@ -75,6 +106,11 @@ public static class ControlHelper
 
                 if (button.Image is not null && _invert)
                     button.Image = AdjustImage(button.Image);
+            }
+
+            if (control is Label lbl && lbl.Font.Bold)
+            {
+                lbl.Font = GetCachedFont(UiDisplayFont, lbl.Font.Size, lbl.Font.Style);
             }
 
             var pictureBox = control as PictureBox;
