@@ -49,6 +49,7 @@ This fork preserves upstream G-Helper's fan/power/GPU/display/peripheral feature
 - **Display Refresh Rate Fix:** Runs `ScreenControl.AutoScreen()` when Barrel power settles in protected mode so automatic refresh-rate switching (`60Hz ↔ 165Hz`) recovers cleanly instead of staying stuck at `60Hz`.
 - **Compact Two-Line PD Guard OSD (`app/Helpers/ToastForm.cs`):** Renders a clean dark rounded card with a color-coded vector shield+bolt icon, concise title + subtitle (`2.6s` for routine adjustments, `4.0s` + tray balloon for critical warnings), and no truncated `...` banners or balloon spam.
 - **Required PawnIO Driver Auto-Installer (`app/Pawn/PawnIOInstaller.cs`):** Checks `IsPawnInstalled()` at startup on AMD laptops and offers automatic 1-click silent installation (`winget install --id namazso.PawnIO` with direct `PawnIO_setup.exe -install -silent` fallback), plus clickable `Install PawnIO` status in the PD Guard panel until installed.
+- **Default Conflicting ASUS Service Suppression & Watchdog (`app/Helpers/AsusService.cs`):** Automatically stops and disables conflicting ASUS background services (`ASUSOptimization`, `AsusAppService`, etc., keeping `AsusPTPService` touchpad intact) on startup, resume, and via a `60s` watchdog so G-Helper natively handles all `Fn` hotkeys/OSDs and `BatteryLimit` / `ChargingRate` are never silently reset to `100%` (opt-out anytime via **Extra → Start ASUS Services**).
 - **Native Elevation (`requireAdministrator`):** Embedded UAC manifest integrated with G-Helper's `RunLevel=Highest` scheduled startup tasks.
 
 ---

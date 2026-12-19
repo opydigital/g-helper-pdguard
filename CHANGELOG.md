@@ -2,6 +2,11 @@
 
 All notable changes in **G-Helper PD Guard** (`opydigital/g-helper-pdguard`), forked from [`seerge/g-helper`](https://github.com/seerge/g-helper) (`upstream-base`).
 
+## [0.06a] — 2026-12-19
+
+### Changed
+- **ASUS Background Service Suppression by Default (`app/Helpers/AsusService.cs`, `app/Program.cs`):** Stops and disables conflicting ASUS services (`ASUSOptimization`, etc., preserving `AsusPTPService` touchpad) by default (`services_disabled = 1`) on startup, sleep resume, and via a `60s` watchdog, terminates lingering `AsusOptimizationStartupTask`/`AsusOSD` processes, re-initializes G-Helper's native `Fn` hotkey/OSD `InputDispatcher`, and re-applies `BatteryControl.AutoBattery()` so `ChargingRate` is never reset to `100%`. Users can still re-enable ASUS services via **Extra → Start** (`services_disabled = 0`) or set `services_skip = 1`.
+
 ## [0.05a] — 2026-12-17
 
 ### Added

@@ -424,6 +424,7 @@ namespace GHelper
             if (e.Mode == PowerModes.Resume)
             {
                 PdAdapterGuard.OnResume();
+                AsusService.StopOnStartup();
             }
 
             PowerLineStatus status = SystemInformation.PowerStatus.PowerLineStatus;

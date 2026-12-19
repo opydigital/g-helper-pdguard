@@ -1,4 +1,5 @@
 ﻿using GHelper.Ally;
+using GHelper.Battery;
 using System.Diagnostics;
 using System.Management;
 
@@ -32,12 +33,38 @@ namespace GHelper.Helpers
                 "LightingService",
         };
 
+        private static int _stopping;
+        private static System.Timers.Timer? _watchdogTimer;
+
         private static bool IsRunning(string name)
         {
             var procs = Process.GetProcessesByName(name);
             try { return procs.Length > 0; }
             finally { foreach (var p in procs) p.Dispose(); }
         }
+
+        private static void KillProcessIfRunning(string name)
+        {
+            foreach (var p in Process.GetProcessesByName(name))
+            {
+                try
+                {
+                    p.Kill();
+                    Logger.WriteLine($"Terminated conflicting ASUS process: {name} (PID {p.Id})");
+                }
+                catch (Exception ex)
+                {
+                    Logger.WriteLine($"Failed to terminate {name}: {ex.Message}");
+                }
+                finally
+                {
+                    p.Dispose();
+                }
+            }
+        }
+
+        public static bool ShouldKeepStopped() =>
+            !AppConfig.Is("services_skip") && AppConfig.Get("services_disabled", 1) != 0;
 
         public static bool IsAsusOptimizationRunning() => IsRunning("AsusOptimization");
 
@@ -93,6 +120,9 @@ namespace GHelper.Helpers
                 ProcessHelper.StopDisableService(service, servicesAC.Contains(service) ? "Manual" : "Disabled");
             }
 
+            KillProcessIfRunning("AsusOptimizationStartupTask");
+            KillProcessIfRunning("AsusOSD");
+
             if (GetRunningCount() == 0) AppConfig.Set("services_disabled", 1);
 
             if (AppConfig.IsAlly()) AllyControl.ApplyMode((ControllerMode)AppConfig.Get("controller_mode", (int)ControllerMode.Auto), true);
@@ -107,17 +137,52 @@ namespace GHelper.Helpers
             }
         }
 
+        private static void EnsureWatchdog()
+        {
+            if (_watchdogTimer is not null) return;
+            _watchdogTimer = new System.Timers.Timer(60_000) { AutoReset = true };
+            _watchdogTimer.Elapsed += (_, _) =>
+            {
+                if (ShouldKeepStopped()) StopOnStartup();
+            };
+            _watchdogTimer.Start();
+        }
+
         public static void StopOnStartup()
         {
-            if (AppConfig.Is("services_skip")) return;
-            if (!AppConfig.Is("services_disabled") || !ProcessHelper.IsUserAdministrator()) return;
-            if (GetRunningCount() == 0) return;
+            EnsureWatchdog();
 
-            Logger.WriteLine("ASUS services revived, re-stopping on startup");
+            if (!ShouldKeepStopped() || !ProcessHelper.IsUserAdministrator()) return;
+
+            bool hasActive = GetRunningCount() > 0 || IsAsusOptimizationRunning() || IsRunning("AsusOptimizationStartupTask") || IsOSDRunning();
+            if (!hasActive)
+            {
+                if (AppConfig.Get("services_disabled", -1) < 0) AppConfig.Set("services_disabled", 1);
+                return;
+            }
+
+            if (Interlocked.Exchange(ref _stopping, 1) == 1) return;
+
+            Logger.WriteLine("ASUS services active/revived — stopping automatically (PD Guard fork default)");
             Task.Run(() =>
             {
-                StopAsusServices();
-                Program.inputDispatcher?.Init();
+                try
+                {
+                    StopAsusServices();
+                    Program.inputDispatcher?.Init();
+                    if (Program.settingsForm is { IsDisposed: false, IsHandleCreated: true })
+                    {
+                        Program.settingsForm.BeginInvoke(() => BatteryControl.AutoBattery());
+                    }
+                    else
+                    {
+                        BatteryControl.AutoBattery();
+                    }
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref _stopping, 0);
+                }
             });
         }
 
