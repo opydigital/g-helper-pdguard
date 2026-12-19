@@ -1934,8 +1934,16 @@ namespace GHelper
             labelMidFan.ForeColor = foreMuted;
             labelCharge.ForeColor = foreMuted;
             labelVersion.ForeColor = colorGray;
-            VisualiseMode(Modes.GetCurrent());
-            VisualiseGPUMode();
+            if (Program.acpi is not null)
+            {
+                VisualiseMode(Modes.GetCurrent());
+                VisualiseGPUMode();
+            }
+            else
+            {
+                labelPerf.ForeColor = colorStandard;
+                labelGPU.ForeColor = colorEco;
+            }
             VisualiseBatteryTitle(AppConfig.Get("charge_limit", sliderBattery.Value));
             VisualisePdGuard();
         }
