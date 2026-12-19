@@ -2,6 +2,11 @@
 
 All notable changes in **G-Helper PD Guard** (`opydigital/g-helper-pdguard`), forked from [`seerge/g-helper`](https://github.com/seerge/g-helper) (`upstream-base`).
 
+## [0.08a] — 2026-12-19
+
+### Changed
+- **PD Guard `Disable` Preserves Active / Silent Profile (`app/Battery/PdAdapterGuard.cs`, `app/Settings.cs`):** Clicking **`Disable`** now only stops PD Guard monitoring, clears temporary PawnIO SMU caps, and restores the active/Silent profile power limits — **without** switching performance mode back to `Balanced` or altering the current GPU state (`Eco` or `Standard`). Updated the button tooltip and OSD alert text accordingly.
+
 ## [0.07a] — 2026-12-19
 
 ### Added

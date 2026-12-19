@@ -316,7 +316,7 @@ namespace GHelper
 
             toolTip.SetToolTip(buttonPdAuto, "Monitors Power Jack cutouts (including startup/resume) and enables passthrough + GPU Eco automatically.");
             toolTip.SetToolTip(buttonPdManual, "Immediately locks battery passthrough, Silent mode, and disables the dedicated GPU.");
-            toolTip.SetToolTip(buttonPdOff, "Disables PD Guard monitoring and switches to Balanced mode while preserving the current GPU state.");
+            toolTip.SetToolTip(buttonPdOff, "Disables PD Guard monitoring and restores profile power limits without changing performance or GPU mode.");
 
             VisualisePdGuard();
 

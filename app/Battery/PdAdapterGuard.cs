@@ -132,7 +132,7 @@ namespace GHelper.Battery
                 if (mode == PdGuardMode.Off)
                 {
                     bool wasProtected = IsProtected;
-                    // Switch to Balanced mode while preserving the user's current GPU state
+                    // Disable monitoring and restore active profile power limits without changing performance or GPU mode
                     IsBootProbeActive = false;
                     IsProtected = false;
                     IsLowBatteryAlert = false;
@@ -146,8 +146,6 @@ namespace GHelper.Battery
                     _lastLowBatAlertMs = 0;
                     _lastMinWattsWarnMs = 0;
                     FlapTimesMs.Clear();
-                    if (Modes.GetCurrent() != AsusACPI.PerformanceBalanced)
-                        Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceBalanced);
                     if (wasProtected)
                         _ = Task.Run(() =>
                         {
@@ -161,9 +159,9 @@ namespace GHelper.Battery
                         ShowAlert(
                             warn: false,
                             "PD Guard Disabled",
-                            "Balanced mode · GPU state preserved",
+                            "Current mode & GPU preserved",
                             AccentBlue,
-                            "PD Guard disabled; Balanced mode active with GPU state preserved.");
+                            "PD Guard disabled; active performance profile and GPU state preserved.");
                     return;
                 }
 
