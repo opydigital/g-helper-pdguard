@@ -42,7 +42,7 @@ Then link `scheme_2` in `%AppData%\GHelper\config.json` (see [`presets/ghelper-s
 | **Manual** | Immediately enters **decimal-10% passthrough**, switches to **Silent**, applies the same **PawnIO AMD SMU anti-spike limits** and adaptive wattage step-down (`40 → 5W`), disables the **dGPU (`GPU Eco`)**, and locks protection without auto-restoring on transient disconnects. Ideal when working or gaming on weak USB-C PD Barrel adapters. |
 | **Disable** | Only stops PD Guard monitoring, clears temporary PawnIO SMU caps, and restores the active/Silent profile power limits — **without** switching performance mode to `Balanced` or changing your current GPU state (`Eco` or `Standard`), and without abruptly raising `BatteryLimit` back to `80%` on a Barrel adapter. |
 
-All PD Guard events surface via a compact **two-line OSD card** with a state-colored shield icon (`2.6s` quiet OSD for routine power/passthrough updates; `4.0s` OSD + Windows warning balloon/sound for critical alerts like `<= 20%` battery or dGPU shutdown; disabled if `disable_osd = 1`).
+All system/Fn (`Fn+F5` mode, `Fn+F2/F3` keyboard backlight, `Fn+F7/F8` display brightness, mic, touchpad, Fn-Lock, GPU mode) and PD Guard events surface via a unified **MyASUS-style OSD card** matching the app's slate-obsidian palette and `Segoe UI Variable Display` / `Text` typography — complete with a vertical accent pill, tinted icon badge, category eyebrow, and rounded live progress bar for brightness and keyboard backlight (`2.6s` quiet OSD for routine PD Guard updates; `4.0s` OSD + Windows warning balloon/sound for critical alerts like `<= 20%` battery or dGPU shutdown; disabled if `disable_osd = 1`).
 
 ### One-Time `100%` Charge Button
 

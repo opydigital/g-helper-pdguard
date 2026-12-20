@@ -1,4 +1,5 @@
-﻿using GHelper.UI;
+﻿using GHelper.Mode;
+using GHelper.UI;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
@@ -61,12 +62,15 @@ namespace GHelper.Helpers
     {
 
         protected static string toastText = "Balanced";
+        protected static string toastCategory = "G-HELPER";
+        protected static Color toastAccent = RForm.colorStandard;
+        protected static float? toastProgress = null;
         protected static ToastIcon? toastIcon = null;
 
         protected static bool pdCardMode = false;
         protected static string pdTitle = "";
         protected static string pdSubtitle = "";
-        protected static Color pdAccent = Color.FromArgb(245, 158, 11);
+        protected static Color pdAccent = RForm.colorCustom;
 
         protected static System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
 
@@ -77,20 +81,18 @@ namespace GHelper.Helpers
             timer.Interval = 2000;
         }
 
-        private static readonly Font _toastFont = new Font("Segoe UI", 36f, FontStyle.Bold, GraphicsUnit.Pixel);
-        private static readonly SolidBrush _toastBrush = new SolidBrush(Color.FromArgb(150, Color.Black));
-        private static readonly SolidBrush _toastTextBrush = new SolidBrush(Color.White);
-        private static readonly StringFormat _toastFormat = new StringFormat
-        {
-            LineAlignment = StringAlignment.Center,
-            Alignment = StringAlignment.Center
-        };
+        private static readonly SolidBrush _cardBgBrush = new SolidBrush(Color.FromArgb(234, 20, 22, 27));
+        private static readonly Pen _innerHighlightPen = new Pen(Color.FromArgb(22, 255, 255, 255), 1f);
+        private static readonly SolidBrush _toastTextBrush = new SolidBrush(Color.FromArgb(244, 246, 250));
+        private static readonly SolidBrush _pdSubtitleBrush = new SolidBrush(Color.FromArgb(182, 192, 208));
+        private static readonly SolidBrush _barTrackBrush = new SolidBrush(Color.FromArgb(46, 255, 255, 255));
 
-        private static readonly SolidBrush _pdBgBrush = new SolidBrush(Color.FromArgb(228, 20, 22, 27));
-        private static readonly Font _pdTitleFont = new Font("Segoe UI", 20f, FontStyle.Bold, GraphicsUnit.Pixel);
-        private static readonly Font _pdSubtitleFont = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
-        private static readonly SolidBrush _pdSubtitleBrush = new SolidBrush(Color.FromArgb(205, 212, 222));
-        private static readonly StringFormat _pdLeftFormat = new StringFormat
+        private static readonly Font _osdCategoryFont = new Font(ControlHelper.TextFontFamily, 11f, FontStyle.Bold, GraphicsUnit.Pixel);
+        private static readonly Font _osdValueFont = new Font(ControlHelper.DisplayFontFamily, 21f, FontStyle.Bold, GraphicsUnit.Pixel);
+        private static readonly Font _pdTitleFont = new Font(ControlHelper.DisplayFontFamily, 19f, FontStyle.Bold, GraphicsUnit.Pixel);
+        private static readonly Font _pdSubtitleFont = new Font(ControlHelper.TextFontFamily, 13.5f, FontStyle.Regular, GraphicsUnit.Pixel);
+
+        private static readonly StringFormat _leftFormat = new StringFormat
         {
             Alignment = StringAlignment.Near,
             LineAlignment = StringAlignment.Center,
@@ -98,44 +100,117 @@ namespace GHelper.Helpers
             FormatFlags = StringFormatFlags.NoWrap
         };
 
+        private static (string category, Color accent, float? progress) ResolveOsdMeta(string text, ToastIcon? icon)
+        {
+            switch (icon)
+            {
+                case ToastIcon.Charger:
+                case ToastIcon.Battery:
+                {
+                    Color modeAccent = Modes.GetCurrentBase() switch
+                    {
+                        AsusACPI.PerformanceSilent => RForm.colorEco,
+                        AsusACPI.PerformanceBalanced => RForm.colorStandard,
+                        AsusACPI.PerformanceTurbo => RForm.colorTurbo,
+                        _ => RForm.colorCustom
+                    };
+                    string category = icon == ToastIcon.Charger ? "PERFORMANCE · AC" : "PERFORMANCE · BATTERY";
+                    return (category, modeAccent, null);
+                }
+                case ToastIcon.BrightnessUp:
+                case ToastIcon.BrightnessDown:
+                {
+                    float? progress = null;
+                    string trimmed = text.Trim();
+                    if (trimmed.EndsWith("%") && int.TryParse(trimmed.TrimEnd('%'), out int pct))
+                        progress = Math.Clamp(pct / 100f, 0f, 1f);
+                    return ("DISPLAY BRIGHTNESS", RForm.colorCustom, progress);
+                }
+                case ToastIcon.BacklightUp:
+                case ToastIcon.BacklightDown:
+                {
+                    float? progress = null;
+                    if (string.Equals(text, Properties.Strings.BacklightOff, StringComparison.OrdinalIgnoreCase)) progress = 0f;
+                    else if (string.Equals(text, Properties.Strings.BacklightLow, StringComparison.OrdinalIgnoreCase)) progress = 1f / 3f;
+                    else if (string.Equals(text, Properties.Strings.BacklightMid, StringComparison.OrdinalIgnoreCase)) progress = 2f / 3f;
+                    else if (string.Equals(text, Properties.Strings.BacklightMax, StringComparison.OrdinalIgnoreCase)) progress = 1f;
+                    return ("KEYBOARD BACKLIGHT", RForm.colorViolet, progress);
+                }
+                case ToastIcon.Microphone:
+                    return ("MICROPHONE", RForm.colorEco, null);
+                case ToastIcon.MicrophoneMute:
+                    return ("MICROPHONE", RForm.colorTurbo, null);
+                case ToastIcon.Touchpad:
+                    return ("TOUCHPAD", RForm.colorStandard, null);
+                case ToastIcon.FnLock:
+                    return ("FN-LOCK", RForm.colorStandard, null);
+                case ToastIcon.Controller:
+                    return ("CONTROLLER", RForm.colorViolet, null);
+                default:
+                    if (string.Equals(text, Properties.Strings.EcoMode, StringComparison.OrdinalIgnoreCase))
+                        return ("GPU MODE", RForm.colorEco, null);
+                    if (string.Equals(text, Properties.Strings.StandardMode, StringComparison.OrdinalIgnoreCase))
+                        return ("GPU MODE", RForm.colorStandard, null);
+                    return ("G-HELPER", RForm.colorStandard, null);
+            }
+        }
+
+        private static void DrawCardChrome(Graphics g, Rectangle bound, Color accent)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+
+            Rectangle bgRect = new Rectangle(1, 1, bound.Width - 2, bound.Height - 2);
+            g.FillRoundedRectangle(_cardBgBrush, bgRect, 14);
+
+            Rectangle innerRect = Rectangle.Inflate(bgRect, -1, -1);
+            using (GraphicsPath innerPath = Drawing.RoundedRect(innerRect, 13))
+            {
+                g.DrawPath(_innerHighlightPen, innerPath);
+            }
+
+            using (GraphicsPath borderPath = Drawing.RoundedRect(bgRect, 14))
+            using (Pen borderPen = new Pen(Color.FromArgb(165, accent), 1.5f))
+            {
+                g.DrawPath(borderPen, borderPath);
+            }
+
+            Rectangle accentPill = new Rectangle(10, 14, 4, Math.Max(6, bound.Height - 28));
+            using (SolidBrush pillBrush = new SolidBrush(accent))
+            {
+                g.FillRoundedRectangle(pillBrush, accentPill, 2);
+            }
+        }
+
         protected override void PerformPaint(PaintEventArgs e)
         {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-
             if (pdCardMode)
             {
-                e.Graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-
-                Rectangle bgRect = new Rectangle(1, 1, Bound.Width - 2, Bound.Height - 2);
-                e.Graphics.FillRoundedRectangle(_pdBgBrush, bgRect, 14);
-
-                using (GraphicsPath borderPath = Drawing.RoundedRect(bgRect, 14))
-                using (Pen borderPen = new Pen(Color.FromArgb(165, pdAccent), 1.5f))
-                {
-                    e.Graphics.DrawPath(borderPen, borderPath);
-                }
+                DrawCardChrome(e.Graphics, Bound, pdAccent);
 
                 using (Bitmap shield = ShieldIconFactory.CreateShieldBitmap(pdAccent, Color.FromArgb(24, 27, 33), Color.White, 46))
                 {
-                    e.Graphics.DrawImage(shield, 18, (Bound.Height - 46) / 2, 46, 46);
+                    e.Graphics.DrawImage(shield, 22, (Bound.Height - 46) / 2, 46, 46);
                 }
 
                 if (string.IsNullOrWhiteSpace(pdSubtitle))
                 {
                     e.Graphics.DrawString(pdTitle, _pdTitleFont, _toastTextBrush,
-                        new RectangleF(78, 12, Bound.Width - 96, Bound.Height - 24), _pdLeftFormat);
+                        new RectangleF(80, 12, Bound.Width - 98, Bound.Height - 24), _leftFormat);
                 }
                 else
                 {
                     e.Graphics.DrawString(pdTitle, _pdTitleFont, _toastTextBrush,
-                        new RectangleF(78, 16, Bound.Width - 96, 28), _pdLeftFormat);
+                        new RectangleF(80, 16, Bound.Width - 98, 28), _leftFormat);
                     e.Graphics.DrawString(pdSubtitle, _pdSubtitleFont, _pdSubtitleBrush,
-                        new RectangleF(78, 46, Bound.Width - 96, 22), _pdLeftFormat);
+                        new RectangleF(80, 46, Bound.Width - 98, 22), _leftFormat);
                 }
                 return;
             }
 
-            e.Graphics.FillRoundedRectangle(_toastBrush, Bound, 10);
+            DrawCardChrome(e.Graphics, Bound, toastAccent);
 
             using Bitmap? icon = toastIcon switch
             {
@@ -153,16 +228,50 @@ namespace GHelper.Helpers
                 _                        => null
             };
 
-            int shiftX = 0;
-
+            int textX = 26;
             if (icon is not null)
             {
-                e.Graphics.DrawImage(icon, 18, 18, 64, 64);
-                shiftX = 40;
+                Rectangle badge = new Rectangle(24, (Bound.Height - 48) / 2, 48, 48);
+                using (SolidBrush badgeFill = new SolidBrush(Color.FromArgb(38, toastAccent)))
+                {
+                    e.Graphics.FillRoundedRectangle(badgeFill, badge, 11);
+                }
+                using (GraphicsPath badgePath = Drawing.RoundedRect(badge, 11))
+                using (Pen badgePen = new Pen(Color.FromArgb(80, toastAccent), 1f))
+                {
+                    e.Graphics.DrawPath(badgePen, badgePath);
+                }
+                e.Graphics.DrawImage(icon, badge.X + 9, badge.Y + 9, 30, 30);
+                textX = 84;
             }
 
-            e.Graphics.DrawString(toastText, _toastFont, _toastTextBrush,
-                new PointF(Bound.Width / 2 + shiftX, Bound.Height / 2), _toastFormat);
+            int contentW = Math.Max(40, Bound.Width - textX - 20);
+            using SolidBrush catBrush = new SolidBrush(Color.FromArgb(220, toastAccent));
+
+            if (toastProgress.HasValue)
+            {
+                e.Graphics.DrawString(toastCategory, _osdCategoryFont, catBrush,
+                    new RectangleF(textX, 13, contentW, 16), _leftFormat);
+                e.Graphics.DrawString(toastText, _osdValueFont, _toastTextBrush,
+                    new RectangleF(textX, 30, contentW, 28), _leftFormat);
+
+                Rectangle track = new Rectangle(textX, 66, contentW, 6);
+                e.Graphics.FillRoundedRectangle(_barTrackBrush, track, 3);
+
+                int fillW = (int)Math.Round(contentW * toastProgress.Value);
+                if (fillW > 0)
+                {
+                    using SolidBrush fillBrush = new SolidBrush(toastAccent);
+                    e.Graphics.FillRoundedRectangle(fillBrush, new Rectangle(textX, 66, Math.Max(6, fillW), 6), 3);
+                }
+            }
+            else
+            {
+                e.Graphics.DrawString(toastCategory, _osdCategoryFont, catBrush,
+                    new RectangleF(textX, 16, contentW, 16), _leftFormat);
+                e.Graphics.DrawString(toastText, _osdValueFont, _toastTextBrush,
+                    new RectangleF(textX, 34, contentW, 30), _leftFormat);
+            }
         }
 
         public static void ReadText(string text)
@@ -189,20 +298,44 @@ namespace GHelper.Helpers
                 pdCardMode = false;
                 toastText = text;
                 toastIcon = icon;
+                (toastCategory, toastAccent, toastProgress) = ResolveOsdMeta(text, icon);
 
                 nint dpiContext = User32.SetThreadDpiAwarenessContext(User32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+                try
+                {
+                    Screen screen1 = Screen.FromHandle(Handle);
 
-                Screen screen1 = Screen.FromHandle(Handle);
+                    int measuredW = 130;
+                    using (var bmp = new Bitmap(1, 1))
+                    using (var g = Graphics.FromImage(bmp))
+                    {
+                        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                        float valW = g.MeasureString(toastText, _osdValueFont).Width;
+                        float catW = g.MeasureString(toastCategory, _osdCategoryFont).Width;
+                        measuredW = (int)Math.Ceiling(Math.Max(valW, catW));
+                    }
 
-                Width = Math.Max(300, 100 + toastText.Length * 22);
-                Height = 100;
-                X = (screen1.Bounds.Width - Width) / 2;
-                Y = screen1.Bounds.Height - 300 - Height;
+                    int textStartX = icon is not null ? 84 : 26;
+                    int minContentW = toastProgress.HasValue ? 185 : 130;
+                    int maxW = Math.Max(300, Math.Min(520, screen1.WorkingArea.Width - 40));
+                    int newW = Math.Clamp(textStartX + Math.Max(minContentW, measuredW) + 24, 260, maxW);
+                    int newH = toastProgress.HasValue ? 86 : 78;
+                    int newX = screen1.WorkingArea.Left + (screen1.WorkingArea.Width - newW) / 2;
+                    int newY = screen1.WorkingArea.Bottom - 110 - newH;
 
-                Show();
-                User32.SetThreadDpiAwarenessContext(dpiContext);
+                    Width = newW;
+                    Height = newH;
+                    X = newX;
+                    Y = newY;
 
-                timer.Start();
+                    Show();
+                    Invalidate();
+                    timer.Start();
+                }
+                finally
+                {
+                    User32.SetThreadDpiAwarenessContext(dpiContext);
+                }
 
                 //if (AppConfig.Is("narrator")) ReadText(text);
 
@@ -243,14 +376,15 @@ namespace GHelper.Helpers
                         textW = (int)Math.Ceiling(Math.Max(titleW, subW));
                     }
 
-                    int maxW = Math.Max(300, Math.Min(560, screen1.WorkingArea.Width - 40));
-                    Width = Math.Clamp(78 + textW + 24, 300, maxW);
+                    int maxW = Math.Max(310, Math.Min(560, screen1.WorkingArea.Width - 40));
+                    Width = Math.Clamp(80 + textW + 24, 310, maxW);
                     Height = 84;
                     X = screen1.WorkingArea.Left + (screen1.WorkingArea.Width - Width) / 2;
-                    Y = screen1.WorkingArea.Bottom - 120 - Height;
+                    Y = screen1.WorkingArea.Bottom - 110 - Height;
 
                     timer.Interval = Math.Clamp(durationMs, 1500, 6000);
                     Show();
+                    Invalidate();
                     timer.Start();
                 }
                 finally

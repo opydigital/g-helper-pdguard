@@ -16,6 +16,8 @@ public static class ControlHelper
 
     private static readonly string UiDisplayFont = ResolveFontFamily("Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI");
     private static readonly string UiTextFont = ResolveFontFamily("Segoe UI Variable Text", "Segoe UI");
+    public static string DisplayFontFamily => UiDisplayFont;
+    public static string TextFontFamily => UiTextFont;
     private static readonly Dictionary<(string family, float size, FontStyle style), Font> FontCache = new();
 
     private static string ResolveFontFamily(params string[] candidates)

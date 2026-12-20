@@ -99,7 +99,7 @@ namespace GHelper.Overlay
         private const int BasePowerGap = 4;
         private const int BasePowerColWidth = 46; // fits "120.9W" (6 chars, F1 + "W") right-aligned, no extra slack
         private const int BaseColGap = 8;
-        private const int CornerRadius = 3;
+        private const int CornerRadius = 6;
         private const int MarginFromEdge = 10;
         private const int BaseLightLeftColWidth = 64; // fits "GPU: 82° " (9 Consolas chars); trailing space is the gap to the power column
         private const int BaseUsageBarGap = 11;       // gap between the power W and the usage % column (full mode)
@@ -134,10 +134,10 @@ namespace GHelper.Overlay
         // Minimum background alpha while dragging, so a near-transparent box stays grabbable
         // (a layered window ignores mouse hits on fully transparent pixels).
         private const int DragMinAlpha = 110;
-        private static readonly SolidBrush _dragBgBrush = new(Color.FromArgb(DragMinAlpha, 0, 0, 0));
+        private static readonly SolidBrush _dragBgBrush = new(Color.FromArgb(DragMinAlpha, 20, 22, 27));
         private int _bgAlpha = 128;
 
-        private SolidBrush _bgBrush = new(Color.FromArgb(128, 0, 0, 0));
+        private SolidBrush _bgBrush = new(Color.FromArgb(128, 20, 22, 27));
         private SolidBrush _gpuBrush = new(DefaultGpuColor);
         private SolidBrush _cpuBrush = new(DefaultCpuColor);
         private Pen _gpuLinePen = new(DefaultGpuColor, 1.5f);
@@ -633,6 +633,13 @@ namespace GHelper.Overlay
             g.TextRenderingHint = _scalePercent <= 75 ? TextRenderingHint.ClearTypeGridFit : TextRenderingHint.AntiAliasGridFit;
 
             g.FillRoundedRectangle(_dragModeActive && _bgAlpha < DragMinAlpha ? _dragBgBrush : _bgBrush, Bound, radius);
+            if (_bgAlpha > 0 || _dragModeActive)
+            {
+                Rectangle borderRect = new Rectangle(0, 0, Math.Max(1, Bound.Width - 1), Math.Max(1, Bound.Height - 1));
+                using GraphicsPath borderPath = Drawing.RoundedRect(borderRect, radius);
+                using Pen borderPen = new Pen(Color.FromArgb(Math.Min(110, _dragModeActive ? Math.Max(DragMinAlpha, _bgAlpha) : _bgAlpha), 72, 80, 96), 1f);
+                g.DrawPath(borderPen, borderPath);
+            }
 
             if (sc != _lastScale)
             {
@@ -1002,7 +1009,7 @@ namespace GHelper.Overlay
             // Chart fill = base color at 1/3 brightness, alpha 128
             _gpuFillBrush.Dispose(); _gpuFillBrush = new SolidBrush(Color.FromArgb(128, gpu.R / 3, gpu.G / 3, gpu.B / 3));
             _cpuFillBrush.Dispose(); _cpuFillBrush = new SolidBrush(Color.FromArgb(128, cpu.R / 3, cpu.G / 3, cpu.B / 3));
-            _bgBrush.Dispose();      _bgBrush = new SolidBrush(Color.FromArgb(_bgAlpha, 0, 0, 0));
+            _bgBrush.Dispose();      _bgBrush = new SolidBrush(Color.FromArgb(_bgAlpha, 20, 22, 27));
         }
 
         public static string ModeKey(string key, int mode) => key + "_" + mode;
