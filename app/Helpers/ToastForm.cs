@@ -87,10 +87,10 @@ namespace GHelper.Helpers
         private static readonly SolidBrush _pdSubtitleBrush = new SolidBrush(Color.FromArgb(182, 192, 208));
         private static readonly SolidBrush _barTrackBrush = new SolidBrush(Color.FromArgb(46, 255, 255, 255));
 
-        private static readonly Font _osdCategoryFont = new Font(ControlHelper.TextFontFamily, 11f, FontStyle.Bold, GraphicsUnit.Pixel);
-        private static readonly Font _osdValueFont = new Font(ControlHelper.DisplayFontFamily, 21f, FontStyle.Bold, GraphicsUnit.Pixel);
-        private static readonly Font _pdTitleFont = new Font(ControlHelper.DisplayFontFamily, 19f, FontStyle.Bold, GraphicsUnit.Pixel);
-        private static readonly Font _pdSubtitleFont = new Font(ControlHelper.TextFontFamily, 13.5f, FontStyle.Regular, GraphicsUnit.Pixel);
+        private static readonly Font _osdCategoryFont = new Font(ControlHelper.TextFontFamily, 13f, FontStyle.Bold, GraphicsUnit.Pixel);
+        private static readonly Font _osdValueFont = new Font(ControlHelper.DisplayFontFamily, 27f, FontStyle.Bold, GraphicsUnit.Pixel);
+        private static readonly Font _pdTitleFont = new Font(ControlHelper.DisplayFontFamily, 22f, FontStyle.Bold, GraphicsUnit.Pixel);
+        private static readonly Font _pdSubtitleFont = new Font(ControlHelper.TextFontFamily, 16f, FontStyle.Regular, GraphicsUnit.Pixel);
 
         private static readonly StringFormat _leftFormat = new StringFormat
         {
@@ -177,11 +177,6 @@ namespace GHelper.Helpers
                 g.DrawPath(borderPen, borderPath);
             }
 
-            Rectangle accentPill = new Rectangle(10, 14, 4, Math.Max(6, bound.Height - 28));
-            using (SolidBrush pillBrush = new SolidBrush(accent))
-            {
-                g.FillRoundedRectangle(pillBrush, accentPill, 2);
-            }
         }
 
         protected override void PerformPaint(PaintEventArgs e)
@@ -203,9 +198,9 @@ namespace GHelper.Helpers
                 else
                 {
                     e.Graphics.DrawString(pdTitle, _pdTitleFont, _toastTextBrush,
-                        new RectangleF(80, 16, Bound.Width - 98, 28), _leftFormat);
+                        new RectangleF(80, 14, Bound.Width - 98, 34), _leftFormat);
                     e.Graphics.DrawString(pdSubtitle, _pdSubtitleFont, _pdSubtitleBrush,
-                        new RectangleF(80, 46, Bound.Width - 98, 22), _leftFormat);
+                        new RectangleF(80, 50, Bound.Width - 98, 26), _leftFormat);
                 }
                 return;
             }
@@ -251,26 +246,26 @@ namespace GHelper.Helpers
             if (toastProgress.HasValue)
             {
                 e.Graphics.DrawString(toastCategory, _osdCategoryFont, catBrush,
-                    new RectangleF(textX, 13, contentW, 16), _leftFormat);
+                    new RectangleF(textX, 12, contentW, 20), _leftFormat);
                 e.Graphics.DrawString(toastText, _osdValueFont, _toastTextBrush,
-                    new RectangleF(textX, 30, contentW, 28), _leftFormat);
+                    new RectangleF(textX, 31, contentW, 36), _leftFormat);
 
-                Rectangle track = new Rectangle(textX, 66, contentW, 6);
+                Rectangle track = new Rectangle(textX, 76, contentW, 6);
                 e.Graphics.FillRoundedRectangle(_barTrackBrush, track, 3);
 
                 int fillW = (int)Math.Round(contentW * toastProgress.Value);
                 if (fillW > 0)
                 {
                     using SolidBrush fillBrush = new SolidBrush(toastAccent);
-                    e.Graphics.FillRoundedRectangle(fillBrush, new Rectangle(textX, 66, Math.Max(6, fillW), 6), 3);
+                    e.Graphics.FillRoundedRectangle(fillBrush, new Rectangle(textX, 76, Math.Max(6, fillW), 6), 3);
                 }
             }
             else
             {
                 e.Graphics.DrawString(toastCategory, _osdCategoryFont, catBrush,
-                    new RectangleF(textX, 16, contentW, 16), _leftFormat);
+                    new RectangleF(textX, 15, contentW, 20), _leftFormat);
                 e.Graphics.DrawString(toastText, _osdValueFont, _toastTextBrush,
-                    new RectangleF(textX, 34, contentW, 30), _leftFormat);
+                    new RectangleF(textX, 36, contentW, 38), _leftFormat);
             }
         }
 
@@ -316,10 +311,10 @@ namespace GHelper.Helpers
                     }
 
                     int textStartX = icon is not null ? 84 : 26;
-                    int minContentW = toastProgress.HasValue ? 185 : 130;
+                    int minContentW = toastProgress.HasValue ? 200 : 140;
                     int maxW = Math.Max(300, Math.Min(520, screen1.WorkingArea.Width - 40));
                     int newW = Math.Clamp(textStartX + Math.Max(minContentW, measuredW) + 24, 260, maxW);
-                    int newH = toastProgress.HasValue ? 86 : 78;
+                    int newH = toastProgress.HasValue ? 96 : 88;
                     int newX = screen1.WorkingArea.Left + (screen1.WorkingArea.Width - newW) / 2;
                     int newY = screen1.WorkingArea.Bottom - 110 - newH;
 
@@ -378,7 +373,7 @@ namespace GHelper.Helpers
 
                     int maxW = Math.Max(310, Math.Min(560, screen1.WorkingArea.Width - 40));
                     Width = Math.Clamp(80 + textW + 24, 310, maxW);
-                    Height = 84;
+                    Height = 90;
                     X = screen1.WorkingArea.Left + (screen1.WorkingArea.Width - Width) / 2;
                     Y = screen1.WorkingArea.Bottom - 110 - Height;
 

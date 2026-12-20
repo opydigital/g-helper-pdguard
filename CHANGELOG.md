@@ -5,6 +5,7 @@ All notable changes in **G-Helper PD Guard** (`opydigital/g-helper-pdguard`), fo
 ## [0.09a] — 2026-12-19
 
 ### Changed
+- **OSD Polish:** Removed the colored vertical accent bar from all OSD cards and enlarged OSD typography (category, value, PD Guard title/subtitle).
 - **Unified MyASUS-Style OSD Overlays (`app/Helpers/ToastForm.cs`, `app/UI/ControlHelper.cs`, `app/Overlay/HardwareOverlay.cs`):** Redesigned all system/Fn OSD notifications (`RunToast`) to match the PD Guard card aesthetic and MyASUS visual polish using shared `Segoe UI Variable Display` / `Text` fonts, slate-obsidian `#14161B` rounded cards with inner highlight, vertical left accent pill, tinted icon badge, color-coded category eyebrow, dynamic width/position measurement, immediate repaint on rapid keypresses, and rounded live progress bars for display brightness and keyboard backlight. Harmonized `HardwareOverlay` with rounded (`6px`) slate-obsidian surfaces and a subtle border while keeping monospace `Consolas` for tabular alignment.
 
 ## [0.08a] — 2026-12-19
