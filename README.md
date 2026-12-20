@@ -10,7 +10,30 @@ Everything from upstream G-Helper continues to work as expected. This README lis
 
 ## Why This Fork Exists
 
-When powering an ASUS laptop with a `100W` USB-C PD charger through a `20V` Barrel jack trigger adapter, the EC assumes a `240W` DC brick and bypasses USB-C DPM (`UCM-UCSI`). Battery charging inrush, CPU Turbo Boost spikes, or dGPU SmartShift floors (`99W` total / `68W` dGPU on Barrel) exceed `100W` and trigger repeated `Offline ↔ Online` overcurrent cutouts.
+This fork is designed specifically for powering ASUS TUF / ROG laptops with **`65W` / `66W` / `100W` USB-C PD chargers** connected to the **DC Barrel Power Jack (`6.0×3.7mm`) via a `20V` USB-C PD trigger adapter**.
+
+### Native USB-C PD vs. Barrel Jack Adapter (ASUS Design Limitation)
+
+On many ASUS TUF / ROG laptops, the **native USB-C PD port does not provide true AC passthrough**: incoming power is routed **through the battery charging path** (so under sustained load the laptop can lose charge and cycle the battery even while plugged in).
+
+The **DC Barrel Power Jack**, on the other hand, supports **true AC passthrough** — letting the laptop run directly off wall power without wearing down the battery. However, when a `65W` / `66W` / `100W` USB-C PD charger is plugged into the Barrel jack via a `20V` PD trigger adapter, the EC assumes a `240W` DC brick and bypasses USB-C DPM (`UCM-UCSI`). Battery charging inrush, CPU Turbo Boost spikes, or dGPU SmartShift floors (`99W` total / `68W` dGPU on Barrel) exceed the charger's limit and trigger repeated `Offline ↔ Online` overcurrent cutouts.
+
+```mermaid
+flowchart LR
+    C["USB-C PD Charger\n(65W / 66W / 100W)"]
+    A["USB-C to Barrel Adapter\n(20V PD Trigger, 6.0x3.7mm)"]
+    U["Native USB-C PD Port\n(DPM via UCM-UCSI)"]
+    B["DC Barrel Power Jack\n(True AC Passthrough)"]
+    BAT["Battery Path\n(Can lose charge / cycle under load)"]
+    EC["ASUS EC (Assumes 240W)\nNo Input DPM -> OCP Cutouts"]
+    G["G-Helper PD Guard\nPassthrough + GPU Eco + SMU Caps\n(Adaptive 40W -> 5W)"]
+    SYS["Stable System Operation\nZero Cutouts · Preserves Battery"]
+
+    C -->|"Direct USB-C"| U --> BAT
+    C -->|"Via 20V trigger"| A --> B --> EC --> G --> SYS
+```
+
+> **Note:** Proprietary fast-charge bricks (e.g., Huawei `HW-200500E02` `100W` SCP) only deliver `~65W` over standard USB-C PD trigger adapters. G-Helper PD Guard handles `65W`, `66W`, and `100W` adapters alike by stepping power down adaptively only if cutouts occur.
 
 G-Helper PD Guard solves this natively inside G-Helper without external scripts.
 
