@@ -200,8 +200,33 @@ namespace GHelper.Mode
             var activeScheme = GetActiveScheme().ToString();
             if (activeScheme == scheme) return;
 
+            int keepBrightness = -1;
+            try { keepBrightness = GHelper.Display.ScreenBrightness.Get(); } catch { }
+
             uint status = PowerSetActiveScheme(IntPtr.Zero, new Guid(scheme));
             Logger.WriteLine($"Power Plan {activeScheme} -> {scheme} :" + (status == 0 ? "OK" : status));
+
+            // Each Windows power plan carries its own display brightness; keep the one the user had
+            if (status == 0 && keepBrightness > 0)
+            {
+                _ = Task.Run(async () =>
+                {
+                    foreach (int delay in new[] { 400, 1500 })
+                    {
+                        await Task.Delay(delay);
+                        try
+                        {
+                            int now = GHelper.Display.ScreenBrightness.Get();
+                            if (now != keepBrightness)
+                            {
+                                GHelper.Display.ScreenBrightness.Set(keepBrightness);
+                                Logger.WriteLine($"Brightness kept at {keepBrightness}% after power plan change (was {now}%)");
+                            }
+                        }
+                        catch (Exception ex) { Logger.WriteLine("Brightness keep failed: " + ex.Message); }
+                    }
+                });
+            }
         }
 
         public static string GetDefaultPowerMode(int mode)

@@ -2,6 +2,11 @@
 
 All notable changes in **G-Helper PD Guard** (`opydigital/g-helper-pdguard`), forked from [`seerge/g-helper`](https://github.com/seerge/g-helper) (`upstream-base`).
 
+## [0.10a] — 2026-12-19
+
+### Fixed
+- **Display Brightness Preserved on Mode Change (pp/Mode/PowerNative.cs):** Each Windows power plan carries its own display brightness (e.g. Balanced = 100%). Switching performance mode now captures the current brightness before activating the plan and re-applies it right after (400ms and 1.5s), so brightness never jumps.
+
 ## [0.09a] â€” 2026-12-19
 
 ### Changed
